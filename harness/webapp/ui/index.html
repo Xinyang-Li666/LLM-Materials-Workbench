@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-fs="s3">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' blob:; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <link rel="icon" href="/src/book.svg?no-inline" type="image/svg+xml">
+  <title>材料科研工作台</title>
+</head>
+<body>
+  <a class="skip" href="#reading">跳至阅读区</a>
+  <header><strong>材料科研工作台</strong><div class="tools"><div class="font-tools" role="group" aria-label="字号"><button id="smaller" aria-label="减小字号">−</button><select id="font-scale" aria-label="字号"></select><button id="larger" aria-label="增大字号">＋</button><span id="font-announcement" class="sr-only" aria-live="polite"></span></div><label>主题 <select id="theme"><option value="light">浅色</option><option value="dark">深色</option><option value="paper">护眼</option></select></label><button id="logout" hidden>退出</button></div></header>
+  <div class="workspace" id="workspace"><div class="project" id="project-picker"><label for="projects">当前项目</label><select id="projects" disabled aria-label="当前项目"></select></div>
+  <nav aria-label="阅读视图"><button data-view="reports">主报告</button><button data-view="materials">材料库</button><button data-view="knowledge">知识库</button><button data-view="tools">工具库</button><button data-view="jobs">计算任务</button><button data-view="agents">协作轨迹</button></nav></div>
+  <main id="reading" tabindex="-1"><div role="status" id="status"></div><div id="content"></div><div id="actions"></div></main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

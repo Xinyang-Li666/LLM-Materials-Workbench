@@ -1,0 +1,7 @@
+{
+  "upstream_project": "https://github.com/Xinyang-Li666/LLM-MatGen",
+  "upstream_version": "0.5.0",
+  "upstream_revision": "f7c6c371dfcfa4e07c2224d099dea704ed031a67",
+  "exporter_sync_revision": "c6202b3c8fce4bdae079269742d5e8d37c8f9a63",
+  "release_wheel_sha256": "340d5453ead6bcf9e2569fa9e64cf591065d33350152d11a7f11368b0607e562"
+}

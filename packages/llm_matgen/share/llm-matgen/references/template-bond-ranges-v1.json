@@ -1,0 +1,511 @@
+{
+  "version": 1,
+  "unit": "angstrom",
+  "evidence_policy": "range_A 为集中维护的模板检查容差。basis 与 citations 记录参考条件、文献测量或计算来源；容差两端取自合同或项目检查约定。verified 表示该项容差和依据已登记核对。模板完整构型的几何证据单独记在模板 status。",
+  "ranges": {
+    "amidoxime-amino": {
+      "elements": [
+        "C",
+        "N"
+      ],
+      "order": 1,
+      "range_A": [
+        1.33,
+        1.4
+      ],
+      "source": "https://journals.iucr.org/e/issues/2008/08/00/ez2131/index.html",
+      "status": "verified",
+      "basis": "《MOF 建模工具 P5 迭代方案》r1（2026-11-20）§4 金标准表“空 UiO-66-AO（路线一）”规定验收上下限。独立几何依据为 IUCr EZ2131 苯甲酰胺肟晶体（273 K）Geometric parameters 表，C7–N1 1.350(2) Å。晶体只用于官能团局部键长对照。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://journals.iucr.org/e/issues/2008/08/00/ez2131/index.html",
+          "locator": "IUCr EZ2131，Geometric parameters / Selected bond lengths 表",
+          "conditions": "苯甲酰胺肟晶体，单晶 X 射线，273 K",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "amidoxime-imine": {
+      "elements": [
+        "C",
+        "N"
+      ],
+      "order": 2,
+      "range_A": [
+        1.27,
+        1.32
+      ],
+      "source": "https://journals.iucr.org/e/issues/2008/08/00/ez2131/index.html",
+      "status": "verified",
+      "basis": "《MOF 建模工具 P5 迭代方案》r1（2026-11-20）§4 金标准表“空 UiO-66-AO（路线一）”规定验收上下限。独立几何依据为 IUCr EZ2131 苯甲酰胺肟晶体（273 K）Geometric parameters 表，C7–N2 1.292(2) Å。晶体只用于官能团局部键长对照。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://journals.iucr.org/e/issues/2008/08/00/ez2131/index.html",
+          "locator": "IUCr EZ2131，Geometric parameters / Selected bond lengths 表",
+          "conditions": "苯甲酰胺肟晶体，单晶 X 射线，273 K",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "amidoxime-no": {
+      "elements": [
+        "N",
+        "O"
+      ],
+      "order": 1,
+      "range_A": [
+        1.38,
+        1.45
+      ],
+      "source": "https://journals.iucr.org/e/issues/2008/08/00/ez2131/index.html",
+      "status": "verified",
+      "basis": "《MOF 建模工具 P5 迭代方案》r1（2026-11-20）§4 金标准表“空 UiO-66-AO（路线一）”规定验收上下限。独立几何依据为 IUCr EZ2131 苯甲酰胺肟晶体（273 K）Geometric parameters 表，N2–O1 1.430(2) Å。晶体只用于官能团局部键长对照。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://journals.iucr.org/e/issues/2008/08/00/ez2131/index.html",
+          "locator": "IUCr EZ2131，Geometric parameters / Selected bond lengths 表",
+          "conditions": "苯甲酰胺肟晶体，单晶 X 射线，273 K",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "carboxylate-co-double": {
+      "elements": [
+        "C",
+        "O"
+      ],
+      "order": 2,
+      "range_A": [
+        1.18,
+        1.34
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "status": "verified",
+      "basis": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html 晶体 I、II 的 Geometric parameters 表及 https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html 晶体 I 的 Geometric parameters 表。参照羧酸根两条离域 C–O。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+          "locator": "数据块 I 和 II 的 Geometric parameters 表",
+          "conditions": "粉末 X 射线衍射，304 K，晶体盐",
+          "access_date": "2026-11-23"
+        },
+        {
+          "url": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+          "locator": "Fractional atomic coordinates、Geometric parameters、Table 1",
+          "conditions": "单晶 X 射线衍射，293 K",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "carboxylate-co-single": {
+      "elements": [
+        "C",
+        "O"
+      ],
+      "order": 1,
+      "range_A": [
+        1.18,
+        1.34
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "status": "verified",
+      "basis": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html 晶体 I、II 的 Geometric parameters 表及 https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html 晶体 I 的 Geometric parameters 表。参照羧酸根两条离域 C–O。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+          "locator": "数据块 I 和 II 的 Geometric parameters 表",
+          "conditions": "粉末 X 射线衍射，304 K，晶体盐",
+          "access_date": "2026-11-23"
+        },
+        {
+          "url": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+          "locator": "Fractional atomic coordinates、Geometric parameters、Table 1",
+          "conditions": "单晶 X 射线衍射，293 K",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "carboxylic-acid-carbonyl": {
+      "elements": [
+        "C",
+        "O"
+      ],
+      "order": 2,
+      "range_A": [
+        1.16,
+        1.29
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "status": "verified",
+      "basis": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html I 的 C5–O14（COOH），按酸性羰基取参考带。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+          "locator": "数据块 I，Disodium hydrogen citrate monohydrate，Geometric parameters 表，C5–O13、C5–O14",
+          "conditions": "粉末 X 射线衍射，304 K，晶体盐",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "carboxylic-acid-coh": {
+      "elements": [
+        "C",
+        "O"
+      ],
+      "order": 1,
+      "range_A": [
+        1.26,
+        1.36
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "status": "verified",
+      "basis": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html I 的 C5–O13（COOH），按酸性羟基取参考带。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+          "locator": "数据块 I，Disodium hydrogen citrate monohydrate，Geometric parameters 表，C5–O13、C5–O14",
+          "conditions": "粉末 X 射线衍射，304 K，晶体盐",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "citrate-alcohol-co": {
+      "elements": [
+        "C",
+        "O"
+      ],
+      "order": 1,
+      "range_A": [
+        1.34,
+        1.51
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "status": "verified",
+      "basis": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html 晶体 I、II 的 Geometric parameters 表及 https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html 晶体 I 的 Geometric parameters 表。参照中心醇羟基的 C–O。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+          "locator": "数据块 I 和 II 的 Geometric parameters 表",
+          "conditions": "粉末 X 射线衍射，304 K，晶体盐",
+          "access_date": "2026-11-23"
+        },
+        {
+          "url": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+          "locator": "Fractional atomic coordinates、Geometric parameters、Table 1",
+          "conditions": "单晶 X 射线衍射，293 K",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "citrate-cc": {
+      "elements": [
+        "C",
+        "C"
+      ],
+      "order": 1,
+      "range_A": [
+        1.44,
+        1.61
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "status": "verified",
+      "basis": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html 晶体 I、II 的 Geometric parameters 表及 https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html 晶体 I 的 Geometric parameters 表。参照饱和 C–C 键。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+          "locator": "数据块 I 和 II 的 Geometric parameters 表",
+          "conditions": "粉末 X 射线衍射，304 K，晶体盐",
+          "access_date": "2026-11-23"
+        },
+        {
+          "url": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+          "locator": "Fractional atomic coordinates、Geometric parameters、Table 1",
+          "conditions": "单晶 X 射线衍射，293 K",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "citrate-ch": {
+      "elements": [
+        "C",
+        "H"
+      ],
+      "order": 1,
+      "range_A": [
+        0.83,
+        1.12
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "status": "verified",
+      "basis": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html 晶体 I、II 的 Geometric parameters 表及 https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html 晶体 I 的 Geometric parameters 表。HB7903 II 实测 C4–H9 0.869(10) Å；宽度含 X 射线 H 位置与核间长度差异。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+          "locator": "数据块 I 和 II 的 Geometric parameters 表",
+          "conditions": "粉末 X 射线衍射，304 K，晶体盐",
+          "access_date": "2026-11-23"
+        },
+        {
+          "url": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+          "locator": "Fractional atomic coordinates、Geometric parameters、Table 1",
+          "conditions": "单晶 X 射线衍射，293 K",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "crystallographic-oh": {
+      "elements": [
+        "H",
+        "O"
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "status": "verified",
+      "basis": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html I、II 的羟基 O–H 及 https://journals.iucr.org/e/issues/2015/09/00/vn2096/index.html 配位水 O–H，结合 https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0 的气相水 0.9578 Å。KP2456 醇 O3–H1 为 0.75(2) Å，HB7903 II 的 O17–H18 为 0.785(10) Å；范围兼容 X 射线电子密度位置与核间距离。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+          "locator": "数据块 I 和 II 的 Geometric parameters 表",
+          "conditions": "粉末 X 射线衍射，304 K，晶体盐",
+          "access_date": "2026-11-23"
+        },
+        {
+          "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+          "locator": "Experimental geometry",
+          "conditions": "气相水分子，平衡几何",
+          "access_date": "2026-11-23"
+        },
+        {
+          "url": "https://journals.iucr.org/e/issues/2015/09/00/vn2096/index.html",
+          "locator": "Crystal data、Fractional atomic coordinates、Geometric parameters（Ni1–O2/3/4 及其反演配体）",
+          "conditions": "单晶 X 射线衍射，100 K",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "hydroxide-oh": {
+      "elements": [
+        "H",
+        "O"
+      ],
+      "order": 1,
+      "range_A": [
+        0.93,
+        1.0
+      ],
+      "source": "https://dipot.ulb.ac.be/dspace/bitstream/2013/279061/4/main.pdf",
+      "status": "verified",
+      "basis": "https://dipot.ulb.ac.be/dspace/bitstream/2013/279061/4/main.pdf，p.89 图28；0.9643 Å。0.93–1.00 Å 为工程检查范围。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://dipot.ulb.ac.be/dspace/bitstream/2013/279061/4/main.pdf",
+          "locator": "第6.1节，印刷页89，图28图注；表17",
+          "conditions": "OH⁻，气相 CCSD(T)/AWCVQZ，0.9643 Å。",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "nitrate-no": {
+      "elements": [
+        "N",
+        "O"
+      ],
+      "order": 1,
+      "range_A": [
+        1.23,
+        1.28
+      ],
+      "source": "https://journals.iucr.org/e/issues/2004/12/00/lh6319/",
+      "status": "verified",
+      "basis": "https://journals.iucr.org/e/issues/2004/12/00/lh6319/；Geometric parameters，N2–O1/O2/O3。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://journals.iucr.org/e/issues/2004/12/00/lh6319/",
+          "locator": "Crystal data / Fractional atomic coordinates / Geometric parameters",
+          "conditions": "单晶，120 K，非溶液键长。",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "octahedral-nickel-o": {
+      "elements": [
+        "Ni",
+        "O"
+      ],
+      "order": 1,
+      "range_A": [
+        1.95,
+        2.18
+      ],
+      "source": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+      "status": "verified",
+      "basis": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html I 的 Ni–O 2.0322–2.0927 Å，https://journals.iucr.org/e/issues/2015/09/00/vn2096/index.html 的 Ni–OH₂ 2.034–2.106 Å，https://doi.org/10.1080/00958979708045286 化合物 2 的三类 Ni–O 2.021–2.072 Å。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://doi.org/10.1080/00958979708045286",
+          "locator": "J. Coord. Chem. 42, 131–141，p. 131 摘要",
+          "conditions": "单晶 X 射线，铵盐；本模板未采用该条目的坐标",
+          "access_date": "2026-11-23"
+        },
+        {
+          "url": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+          "locator": "Fractional atomic coordinates、Geometric parameters、Table 1",
+          "conditions": "单晶 X 射线衍射，293 K",
+          "access_date": "2026-11-23"
+        },
+        {
+          "url": "https://journals.iucr.org/e/issues/2015/09/00/vn2096/index.html",
+          "locator": "Crystal data、Fractional atomic coordinates、Geometric parameters（Ni1–O2/3/4 及其反演配体）",
+          "conditions": "单晶 X 射线衍射，100 K",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "uranyl-aqua": {
+      "elements": [
+        "O",
+        "U"
+      ],
+      "order": 1,
+      "range_A": [
+        2.26,
+        2.66
+      ],
+      "source": "https://escholarship.org/content/qt3v953158/qt3v953158_noSplash_bd29811f138f605c3c7f862d577cc393.pdf",
+      "status": "verified",
+      "basis": "https://escholarship.org/content/qt3v953158/qt3v953158_noSplash_bd29811f138f605c3c7f862d577cc393.pdf Table 2 配位水约 2.41–2.50 Å；结合 Yang ESI Table S4 均值采用宽容差，用于单条水合键。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://escholarship.org/content/qt3v953158/qt3v953158_noSplash_bd29811f138f605c3c7f862d577cc393.pdf",
+          "locator": "EXAFS Table 2，印刷页15，样品 I–IV",
+          "conditions": "溶液中多物种样品拟合；对应的是平均壳层距离。",
+          "access_date": "2026-11-23"
+        },
+        {
+          "url": "https://www.rsc.org/suppdata/d4/cp/d4cp01569j/d4cp01569j1.pdf",
+          "locator": "ESI，Tables S2、S4",
+          "conditions": "B3LYP/COSMO 几何和比较数据；第一水合层。",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "uranyl-axial-oxo": {
+      "elements": [
+        "O",
+        "U"
+      ],
+      "order": 2,
+      "range_A": [
+        1.74,
+        1.81
+      ],
+      "source": "https://escholarship.org/content/qt3v953158/qt3v953158_noSplash_bd29811f138f605c3c7f862d577cc393.pdf",
+      "status": "verified",
+      "basis": "https://escholarship.org/content/qt3v953158/qt3v953158_noSplash_bd29811f138f605c3c7f862d577cc393.pdf Table 2, U=O 1.76–1.80 Å；Yang ESI Table S2、S4，含计算值差异和误差的检查范围。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://escholarship.org/content/qt3v953158/qt3v953158_noSplash_bd29811f138f605c3c7f862d577cc393.pdf",
+          "locator": "EXAFS Table 2，印刷页15，样品 I–IV",
+          "conditions": "溶液中多物种样品拟合；对应的是平均壳层距离。",
+          "access_date": "2026-11-23"
+        },
+        {
+          "url": "https://www.rsc.org/suppdata/d4/cp/d4cp01569j/d4cp01569j1.pdf",
+          "locator": "ESI，Tables S2、S4",
+          "conditions": "B3LYP/COSMO 几何和比较数据；第一水合层。",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "uranyl-f": {
+      "elements": [
+        "F",
+        "U"
+      ],
+      "order": 1,
+      "range_A": [
+        2.1,
+        2.37
+      ],
+      "source": "https://www.rsc.org/suppdata/d4/cp/d4cp01569j/d4cp01569j1.pdf",
+      "status": "verified",
+      "basis": "https://www.rsc.org/suppdata/d4/cp/d4cp01569j/d4cp01569j1.pdf Table S4，U–F 代表值 2.177–2.252 Å；Tian & Rao Table 2 约 2.26–2.29 Å，含方法差异的工程检查带。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://www.rsc.org/suppdata/d4/cp/d4cp01569j/d4cp01569j1.pdf",
+          "locator": "ESI，Table S4（含氟物种的 U–F 距离）",
+          "conditions": "分子第一水合层，B3LYP/COSMO 计算几何。",
+          "access_date": "2026-11-23"
+        },
+        {
+          "url": "https://escholarship.org/content/qt3v953158/qt3v953158_noSplash_bd29811f138f605c3c7f862d577cc393.pdf",
+          "locator": "Table 2，p. 15",
+          "conditions": "水溶液 EXAFS，多物种样品的壳层平均距离。",
+          "access_date": "2026-11-23"
+        }
+      ]
+    },
+    "water-oh": {
+      "elements": [
+        "H",
+        "O"
+      ],
+      "order": 1,
+      "range_A": [
+        0.92,
+        1.02
+      ],
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "status": "verified",
+      "basis": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0，Experimental geometry，水分子 rOH 0.9578 Å；0.92–1.02 Å 为包含水合环境变化的工程检查带。",
+      "access_date": "2026-11-23",
+      "citations": [
+        {
+          "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+          "locator": "Experimental geometry",
+          "conditions": "气相水分子，平衡几何",
+          "access_date": "2026-11-23"
+        }
+      ]
+    }
+  },
+  "zero_bond_species": {
+    "monatomic-fluoride": {
+      "formula": {
+        "F": 1
+      },
+      "formal_charge": -1,
+      "status": "verified",
+      "note": "专题 2 S2 已确认的单原子离子。一个原子没有分子内键；此记录仅核对组成与电荷。"
+    },
+    "monatomic-sodium": {
+      "formula": {
+        "Na": 1
+      },
+      "formal_charge": 1,
+      "status": "verified",
+      "note": "专题 2 S2 已确认的单原子离子。一个原子没有分子内键；此记录仅核对组成与电荷。"
+    }
+  }
+}

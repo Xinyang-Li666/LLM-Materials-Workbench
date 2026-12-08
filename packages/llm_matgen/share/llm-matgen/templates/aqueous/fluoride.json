@@ -1,0 +1,20 @@
+{
+  "name": "F⁻",
+  "formula": {
+    "F": 1
+  },
+  "formal_charge": -1,
+  "multiplicity": 1,
+  "spin_basis": "闭壳层初始建议",
+  "coordination": {
+    "1": 0
+  },
+  "complete_bonds": true,
+  "bonds": [],
+  "geometry_source": "单原子离子。坐标原点任选，无内部几何。",
+  "sources": [],
+  "status": "verified",
+  "units": "angstrom",
+  "notes": "用户确认的元素与形式电荷；键长范围、几何出处及溶液条件不适用。",
+  "reference_set_id": "monatomic-fluoride"
+}

@@ -1,0 +1,47 @@
+{
+  "name": "OH⁻",
+  "formula": {
+    "O": 1,
+    "H": 1
+  },
+  "formal_charge": -1,
+  "multiplicity": 1,
+  "spin_basis": "闭壳层初始建议",
+  "coordination": {
+    "1": 1
+  },
+  "complete_bonds": true,
+  "bonds": [
+    {
+      "atoms": [
+        1,
+        2
+      ],
+      "order": 1,
+      "range_A": [
+        0.93,
+        1.0
+      ],
+      "source": "https://dipot.ulb.ac.be/dspace/bitstream/2013/279061/4/main.pdf",
+      "reference_id": "hydroxide-oh"
+    }
+  ],
+  "geometry_source": "按原文 OH⁻ 孤立离子的平衡键长构造。",
+  "sources": [
+    {
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5438307/",
+      "locator": "Sec. II，OH⁻ 的平衡键长",
+      "conditions": "自由阴离子，CCSD(T) 几何，非溶液实验。",
+      "access_date": "2026-11-23"
+    },
+    {
+      "url": "https://dipot.ulb.ac.be/dspace/bitstream/2013/279061/4/main.pdf",
+      "locator": "第6.1节，印刷页89，图28图注；表17",
+      "conditions": "OH⁻，气相 CCSD(T)/AWCVQZ，0.9643 Å。",
+      "access_date": "2026-11-23"
+    }
+  ],
+  "status": "verified",
+  "units": "angstrom",
+  "notes": "任意选取 z 轴为键轴。"
+}

@@ -1,0 +1,135 @@
+"""Deterministic scientific analysis contracts and input gates."""
+
+from .diffusion import analyze_self_diffusion
+from .diffusion_arrhenius import ArrheniusPoint, ArrheniusResult, fit_arrhenius
+from .diffusion_io import (
+    DiffusionCapabilityUnavailable,
+    DiffusionThermoSample,
+    DiffusionTrajectory,
+    load_diffusion_trajectory,
+    qualify_production_outputs,
+    read_lammps_cell_history,
+    read_lammps_production_thermo,
+)
+from .diffusion_models import (
+    DiffusionAnalysisParameters,
+    DiffusionEstimate,
+    DiffusionResult,
+    MSDSeries,
+    TrajectoryContract,
+)
+from .diffusion_replicas import (
+    DiffusionReplicaPoint,
+    DiffusionReplicaSummary,
+    summarize_diffusion_replicas,
+)
+from .elastic import (
+    ElasticAnalysisParameters,
+    ElasticObservation,
+    ElasticTensorResult,
+    analyze_elastic_tensor,
+)
+from .inputs import ArtifactInspection, validate_input_integrity
+from .io import sha256_file
+from .models import (
+    AnalysisRecord,
+    AnalysisRequest,
+    ClaimLevel,
+    GateStatus,
+    QualityGateResult,
+    ScientificClaim,
+    TerminalStatus,
+    UnitSystem,
+    VolumeDefinition,
+)
+from .plots import (
+    ElasticFigureData,
+    ElasticPlotPanel,
+    PlotConfiguration,
+    build_elastic_figure,
+    elastic_statistics_payload,
+    render_elastic_svg,
+)
+from .statistics import (
+    BootstrapMeanResult,
+    ConfidenceInterval,
+    EffectiveSampleSizeResult,
+    EstimateStatus,
+    ReplicaEstimate,
+    ReplicaSummary,
+    SampleWindow,
+    autocorrelation,
+    block_mean,
+    effective_sample_size,
+    moving_block_bootstrap_mean,
+    summarize_replicas,
+)
+from .symmetry import (
+    ElasticSymmetryError,
+    ElasticSymmetryParameters,
+    ElasticSymmetryResult,
+    project_elastic_tensor,
+)
+from .units import ConvertedQuantity, convert_quantity
+
+__all__ = [
+    "AnalysisRecord",
+    "AnalysisRequest",
+    "ArrheniusPoint",
+    "ArrheniusResult",
+    "ArtifactInspection",
+    "BootstrapMeanResult",
+    "ClaimLevel",
+    "ConfidenceInterval",
+    "ConvertedQuantity",
+    "EffectiveSampleSizeResult",
+    "ElasticAnalysisParameters",
+    "ElasticFigureData",
+    "ElasticObservation",
+    "ElasticPlotPanel",
+    "ElasticSymmetryError",
+    "ElasticSymmetryParameters",
+    "ElasticSymmetryResult",
+    "ElasticTensorResult",
+    "DiffusionAnalysisParameters",
+    "DiffusionCapabilityUnavailable",
+    "DiffusionEstimate",
+    "DiffusionResult",
+    "DiffusionReplicaPoint",
+    "DiffusionReplicaSummary",
+    "DiffusionThermoSample",
+    "DiffusionTrajectory",
+    "EstimateStatus",
+    "GateStatus",
+    "MSDSeries",
+    "PlotConfiguration",
+    "QualityGateResult",
+    "ReplicaEstimate",
+    "ReplicaSummary",
+    "SampleWindow",
+    "ScientificClaim",
+    "TerminalStatus",
+    "TrajectoryContract",
+    "UnitSystem",
+    "VolumeDefinition",
+    "autocorrelation",
+    "analyze_elastic_tensor",
+    "analyze_self_diffusion",
+    "block_mean",
+    "build_elastic_figure",
+    "convert_quantity",
+    "effective_sample_size",
+    "fit_arrhenius",
+    "load_diffusion_trajectory",
+    "elastic_statistics_payload",
+    "moving_block_bootstrap_mean",
+    "project_elastic_tensor",
+    "qualify_production_outputs",
+    "read_lammps_cell_history",
+    "read_lammps_production_thermo",
+    "render_elastic_svg",
+    "sha256_file",
+    "summarize_replicas",
+    "summarize_diffusion_replicas",
+    "validate_input_integrity",
+]

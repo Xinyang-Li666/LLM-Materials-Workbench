@@ -1,0 +1,99 @@
+.materials-region { min-width: 0 }
+.materials-region:empty { display: none }
+.material-chart {
+  --experiment: #007477;
+  --theory: #7041a5;
+  margin-top: 2em;
+  min-width: 0;
+}
+:root[data-theme=dark] .material-chart {
+  --experiment: #66d5cd;
+  --theory: #c3a2ff;
+}
+.material-chart figure { margin: 1em 0 .65em; padding: 1em; background: var(--paper) }
+.material-chart figure p { text-align: center; color: var(--muted); font-size: var(--fs-small) }
+.material-chart .plot-scroll { overflow-x: auto }
+.material-chart svg { width: 100%; min-width: 30em; display: block }
+.material-chart svg text { fill: var(--muted); font: var(--fs-small) var(--sans) }
+.material-chart .grid { stroke: var(--line) }
+.material-chart .experiment { color: var(--experiment) }
+.material-chart .theory { color: var(--theory) }
+.material-chart .trend, .material-chart .point { stroke: currentColor; stroke-width: 2 }
+.material-chart .trend.experiment { stroke-dasharray: 5 4 }
+.material-chart .point { cursor: pointer }
+.material-chart .point.experiment { fill: var(--paper) }
+.material-chart .point.theory, .material-chart .bin { fill: currentColor }
+.material-chart .point:focus-visible { stroke: var(--ink); stroke-width: 3 }
+.material-chart .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .3em 1.2em; font-size: var(--fs-small) }
+.material-chart .table-scroll th { white-space: normal; min-width: 6em }
+
+.material-chart .material-detail { margin-block: .9em; padding: .8em; border: 1px solid var(--line); background: var(--paper) }
+.material-chart .material-detail button { margin-block-end: .5em }
+.material-chart .point[aria-pressed=true] { stroke: var(--ink); stroke-width: 3 }
+.material-chart tr[aria-current=true] { outline: 2px solid var(--ink); outline-offset: -2px }
+
+.material-chart .browse-results .table-scroll { max-height: 24rem; overflow: auto }
+.material-chart .browse-results .material-detail {
+  position: fixed;
+  inset: 0 0 0 auto;
+  box-sizing: border-box;
+  width: min(24em, 100%);
+  z-index: 5;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  margin: 0;
+  box-shadow: -.2em 0 1.2em #10182824;
+}
+@media (max-width: 480px) {
+  .material-chart .browse-results .table-scroll { max-height: 24rem; overflow: auto }
+.material-chart .browse-results .material-detail { width: 100% }
+}
+
+
+.standard-material-table { min-width: 0; margin-block-start: 1.25em }
+.standard-material-table aside:empty { display: none }
+.standard-material-table .table-scroll { overflow: auto; max-width: 100% }
+.standard-material-table .table-scroll :is(td, th) { white-space: nowrap }
+.standard-material-table .table-scroll tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--paper);
+  box-shadow: 1px 0 var(--line);
+}
+.standard-material-table .material-numeric { text-align: right; font-variant-numeric: tabular-nums }
+.standard-material-table tr[aria-current=true] { outline: 2px solid var(--ink); outline-offset: -2px }
+.standard-material-table details label { display: block }
+
+@media (max-width: 600px) {
+  .standard-material-table .table-scroll { container-type: inline-size }
+  .standard-material-table .table-scroll tr > :first-child {
+    box-sizing: border-box;
+    inline-size: 40cqi;
+    max-inline-size: 40cqi;
+    padding-inline: 8px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .standard-material-table .material-composition {
+    display: block;
+    inline-size: calc(40cqi - 16px);
+  }
+}
+
+.material-table-sentinel { block-size: 1px }
+
+.material-source-filters button[aria-pressed=true] { background: #23486d; color: white; }
+.standard-material-table thead button { color: inherit; font: inherit; border: 0; background: transparent; cursor: pointer; padding: .25rem; }
+.standard-material-table th[aria-sort=ascending] button::after { content: ' ↑'; }
+.standard-material-table th[aria-sort=descending] button::after { content: ' ↓'; }
+
+.thermal-figure { --theory:#246aa3; --experiment:#9b4077; }
+.thermal-figure .plot-scroll svg { min-width:0; }
+.thermal-figure .legend { justify-content:flex-start; font-weight:600; }
+.thermal-figure figcaption { margin-top:.7em; }
+.thermal-figure .point { stroke:var(--paper); stroke-width:1; }
+.thermal-figure .point.experiment { fill:currentColor; }
+.thermal-figure .point:is(:focus-visible,[aria-pressed=true]) { stroke:var(--ink); stroke-width:2; }
+.thermal-figure figure { margin-inline:0; padding-inline:clamp(.1em,1vw,1em); }
+@media(max-width:480px) { .thermal-figure svg text { font-size:20px; } }

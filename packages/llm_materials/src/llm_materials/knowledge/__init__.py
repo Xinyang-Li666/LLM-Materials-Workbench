@@ -1,0 +1,1 @@
+"""Optional native SciCrucible adapter."""

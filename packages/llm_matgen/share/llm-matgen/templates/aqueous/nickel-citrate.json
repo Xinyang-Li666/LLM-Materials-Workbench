@@ -1,0 +1,466 @@
+{
+  "name": "[Ni(Cit)(H₂O)₃]⁻",
+  "formula": {
+    "Ni": 1,
+    "C": 6,
+    "O": 10,
+    "H": 11
+  },
+  "formal_charge": -1,
+  "multiplicity": 3,
+  "spin_basis": "Ni(II) 八面体 d8，初始建议三重态。",
+  "coordination": {
+    "1": 6
+  },
+  "complete_bonds": true,
+  "bonds": [
+    {
+      "atoms": [
+        2,
+        3
+      ],
+      "order": 1,
+      "range_A": [
+        1.44,
+        1.61
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "citrate-cc"
+    },
+    {
+      "atoms": [
+        3,
+        4
+      ],
+      "order": 1,
+      "range_A": [
+        1.44,
+        1.61
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "citrate-cc"
+    },
+    {
+      "atoms": [
+        4,
+        5
+      ],
+      "order": 1,
+      "range_A": [
+        1.44,
+        1.61
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "citrate-cc"
+    },
+    {
+      "atoms": [
+        4,
+        6
+      ],
+      "order": 1,
+      "range_A": [
+        1.44,
+        1.61
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "citrate-cc"
+    },
+    {
+      "atoms": [
+        6,
+        7
+      ],
+      "order": 1,
+      "range_A": [
+        1.44,
+        1.61
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "citrate-cc"
+    },
+    {
+      "atoms": [
+        2,
+        8
+      ],
+      "order": 2,
+      "range_A": [
+        1.18,
+        1.34
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "carboxylate-co-double"
+    },
+    {
+      "atoms": [
+        2,
+        9
+      ],
+      "order": 1,
+      "range_A": [
+        1.18,
+        1.34
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "carboxylate-co-single"
+    },
+    {
+      "atoms": [
+        4,
+        10
+      ],
+      "order": 1,
+      "range_A": [
+        1.34,
+        1.51
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "citrate-alcohol-co"
+    },
+    {
+      "atoms": [
+        5,
+        11
+      ],
+      "order": 1,
+      "range_A": [
+        1.18,
+        1.34
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "carboxylate-co-single"
+    },
+    {
+      "atoms": [
+        5,
+        12
+      ],
+      "order": 2,
+      "range_A": [
+        1.18,
+        1.34
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "carboxylate-co-double"
+    },
+    {
+      "atoms": [
+        7,
+        13
+      ],
+      "order": 1,
+      "range_A": [
+        1.18,
+        1.34
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "carboxylate-co-single"
+    },
+    {
+      "atoms": [
+        7,
+        14
+      ],
+      "order": 2,
+      "range_A": [
+        1.18,
+        1.34
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "carboxylate-co-double"
+    },
+    {
+      "atoms": [
+        10,
+        15
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        3,
+        16
+      ],
+      "order": 1,
+      "range_A": [
+        0.83,
+        1.12
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "citrate-ch"
+    },
+    {
+      "atoms": [
+        3,
+        17
+      ],
+      "order": 1,
+      "range_A": [
+        0.83,
+        1.12
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "citrate-ch"
+    },
+    {
+      "atoms": [
+        6,
+        18
+      ],
+      "order": 1,
+      "range_A": [
+        0.83,
+        1.12
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "citrate-ch"
+    },
+    {
+      "atoms": [
+        6,
+        19
+      ],
+      "order": 1,
+      "range_A": [
+        0.83,
+        1.12
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "citrate-ch"
+    },
+    {
+      "atoms": [
+        1,
+        9
+      ],
+      "order": 1,
+      "range_A": [
+        1.95,
+        2.18
+      ],
+      "source": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+      "reference_id": "octahedral-nickel-o"
+    },
+    {
+      "atoms": [
+        1,
+        10
+      ],
+      "order": 1,
+      "range_A": [
+        1.95,
+        2.18
+      ],
+      "source": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+      "reference_id": "octahedral-nickel-o"
+    },
+    {
+      "atoms": [
+        1,
+        11
+      ],
+      "order": 1,
+      "range_A": [
+        1.95,
+        2.18
+      ],
+      "source": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+      "reference_id": "octahedral-nickel-o"
+    },
+    {
+      "atoms": [
+        1,
+        20
+      ],
+      "order": 1,
+      "range_A": [
+        1.95,
+        2.18
+      ],
+      "source": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+      "reference_id": "octahedral-nickel-o"
+    },
+    {
+      "atoms": [
+        20,
+        21
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        20,
+        22
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        1,
+        23
+      ],
+      "order": 1,
+      "range_A": [
+        1.95,
+        2.18
+      ],
+      "source": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+      "reference_id": "octahedral-nickel-o"
+    },
+    {
+      "atoms": [
+        23,
+        24
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        23,
+        25
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        1,
+        26
+      ],
+      "order": 1,
+      "range_A": [
+        1.95,
+        2.18
+      ],
+      "source": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+      "reference_id": "octahedral-nickel-o"
+    },
+    {
+      "atoms": [
+        26,
+        27
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        26,
+        28
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    }
+  ],
+  "status": "pending",
+  "geometry_source": "IUCr KP2456，I；DOI 10.1107/S1600536813022630。KP2456 局部实测螯环与两个晶体配位水；第三个水沿邻接柠檬酸根 O6 的原配位方向构造，Ni–O 2.07 Å，O–H 0.9578 Å，H–O–H 104.5°。前两个水的 H 沿晶体方向调整至 0.9578 Å，醇羟基 H 调至 0.97 Å。",
+  "reference_range_policy": "单位 Å。range_A 是在引用的同类晶体键长附近取整并保留构象差异的工程检查区间。晶体学标准不确定度以原文为准。羧酸根的单、双键为一个共振式，两条边按相同离域键长范围检查。",
+  "atom_labels": [
+    "Ni1",
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+    "C5",
+    "C6",
+    "O1",
+    "O2",
+    "O3",
+    "O4",
+    "O5",
+    "O6",
+    "O7",
+    "H1",
+    "H2A",
+    "H2B",
+    "H5A",
+    "H5B",
+    "O1W",
+    "H1WA",
+    "H1WB",
+    "O2W",
+    "H2WA",
+    "H2WB",
+    "O3W",
+    "H3WA",
+    "H3WB"
+  ],
+  "water_count": 3,
+  "donor_labels": [
+    "O2",
+    "O3",
+    "O4"
+  ],
+  "denticity": [
+    3
+  ],
+  "protonation": "中心醇 O3 保留 H1。三个羧酸基均去质子。",
+  "charge_balance": "Ni²⁺ + Cit³⁻ + 3 H₂O = −1。",
+  "alternative": "KP2456 的二聚晶体每 Ni 有二个配位水和一个邻配体羧基桥氧。本模板采用单核三水候选。溶液证据支持羟基参与；三齿水合异构体的唯一性未获证明。",
+  "sources": [
+    {
+      "url": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+      "entry": "IUCr KP2456，I；DOI 10.1107/S1600536813022630",
+      "locator": "Fractional atomic coordinates、Geometric parameters、Table 1",
+      "conditions": "单晶 X 射线衍射，293 K",
+      "access_date": "2026-11-23"
+    },
+    {
+      "url": "https://doi.org/10.1071/CH9801685",
+      "entry": "Hedwig 等（1978）",
+      "locator": "Australian Journal of Chemistry 31, 1685–1693，摘要",
+      "conditions": "25°C，0.10 mol/L KCl，pH 3–6 的溶液光谱与平衡；支持羟基参与，不限定全部水与质子的位置",
+      "access_date": "2026-11-23"
+    },
+    {
+      "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "entry": "水",
+      "locator": "Experimental geometry",
+      "conditions": "气相水分子，平衡几何",
+      "access_date": "2026-11-23"
+    }
+  ],
+  "units": "angstrom",
+  "access_date": "2026-11-23",
+  "donor_assignment": "每条配体 O2 是一个端羧基氧，O3 是保留质子的中心醇氧，O4 是中心羧基氧；双配体由后缀 A/B 区分。"
+}

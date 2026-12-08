@@ -1,0 +1,21 @@
+.knowledge-categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr));
+  gap: .75em;
+  margin-block: 1em;
+}
+.knowledge-card {
+  min-width: 0;
+  padding: .8em 1em;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.knowledge-card button { font-weight: 600; max-width: 100% }
+.knowledge-card button[aria-current] { border-color: var(--blue) }
+.knowledge-card dl { margin-block: .5em 0 }
+.knowledge-card dl > div { margin-block: .35em }
+.knowledge-card small, .knowledge-card button:disabled + div { color: var(--muted); font-size: var(--fs-small) }
+.knowledge-categories ~ div details details { padding-inline-start: .85em }
+.knowledge-categories ~ div .catalog-list button { max-width: 100%; overflow-wrap: anywhere }
+.knowledge-excerpt { white-space: pre-wrap }
+.knowledge-excerpt button { padding: 0 .15em; color: var(--blue); text-decoration: underline }

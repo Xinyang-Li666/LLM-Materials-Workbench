@@ -1,0 +1,28 @@
+[source]
+name = "SciCrucible"
+repository_path = "D:\\科研\\SciCrucible"
+commit = "95bfa6c15d4545e481c0a354a73e208f2592788c"
+authorization_date = "2026-09-17"
+authorization_basis = "User is the SciCrucible developer and explicitly authorized selective migration."
+capabilities = ["forge-ingest", "forge-search", "forge-think", "forge-health"]
+third_party_review_required = true
+
+[[files]]
+relative_path = ".claude/skills/forge-ingest/SKILL.md"
+capability = "forge-ingest"
+sha256 = "72c12a21cb5843afb565fdc7740295b10b04dc73c2dab11e6370ef4abcc17f0b"
+
+[[files]]
+relative_path = ".claude/skills/forge-search/SKILL.md"
+capability = "forge-search"
+sha256 = "54ee8c56784096ae4c9ed00476e5c58972cd90cbe96b52e21ec322bd223c91b0"
+
+[[files]]
+relative_path = ".claude/skills/forge-think/SKILL.md"
+capability = "forge-think"
+sha256 = "39ebfc2757349128fb33ffb7c12b9602246d1e148b0a2a98c5afb9381ea60a08"
+
+[[files]]
+relative_path = ".claude/skills/forge-health/SKILL.md"
+capability = "forge-health"
+sha256 = "e2dc05460c5866735d322d07ab4f85112b934c57a174afcc3472275673a98122"

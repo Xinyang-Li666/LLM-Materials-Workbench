@@ -1,0 +1,168 @@
+{
+  "version": 1,
+  "units": {
+    "coordinates": "Å",
+    "index_origin": 1,
+    "lattice_tolerance_A": 0.00001
+  },
+  "types": {
+    "detachment": {
+      "name": "脱离",
+      "roles": [
+        {
+          "role": "surface",
+          "description": "含指定目标原子的表面",
+          "operation": "structure / hetero build",
+          "consistency": "作为比较的母表面，声明目标原子编号。"
+        },
+        {
+          "role": "vacancy_surface",
+          "description": "去掉该目标原子的表面",
+          "operation": "mof remove-fragment",
+          "consistency": "与母体同胞、同层数、同固定层；组成只少一个目标原子。"
+        },
+        {
+          "role": "detached_reference",
+          "description": "原子去向的参考相",
+          "operation": "structure / 孤立模板",
+          "consistency": "在去向说明 reference_kind 声明 bulk、atom 或 cluster，参考含目标元素。"
+        }
+      ]
+    },
+    "oxidation": {
+      "name": "表面氧化",
+      "roles": [
+        {
+          "role": "surface",
+          "description": "同一目标位点的裸表面",
+          "operation": "structure / hetero build",
+          "consistency": "声明目标位点，胞、层数、固定层为比较基准。"
+        },
+        {
+          "role": "oh_covered",
+          "description": "目标金属上的 OH*",
+          "operation": "mof scan-placement",
+          "consistency": "同胞、同层数及固定层；相对裸表面增加 OH。最近金属须为指定目标。"
+        },
+        {
+          "role": "o_covered",
+          "description": "目标金属上的 O*",
+          "operation": "mof scan-placement",
+          "consistency": "同胞、同层数及固定层；相对裸表面增加 O。最近金属须为同一目标。"
+        },
+        {
+          "role": "h2",
+          "description": "孤立 H₂",
+          "operation": "孤立分子模板",
+          "consistency": "须为 H₂，无宿主原子。"
+        },
+        {
+          "role": "h2o",
+          "description": "孤立 H₂O",
+          "operation": "aqueous template-check",
+          "consistency": "须为 H₂O，无宿主原子。"
+        }
+      ]
+    },
+    "dissolution": {
+      "name": "溶出",
+      "roles": [
+        {
+          "role": "surface",
+          "description": "含目标原子的表面",
+          "operation": "structure / hetero build",
+          "consistency": "声明目标位点。"
+        },
+        {
+          "role": "vacancy_surface",
+          "description": "去掉目标原子的表面",
+          "operation": "mof remove-fragment",
+          "consistency": "同胞、同层数及固定层；只少一个指定元素的原子。"
+        },
+        {
+          "role": "metal_bulk",
+          "description": "目标元素金属体相",
+          "operation": "structure",
+          "consistency": "独立周期参考相，元素必须对应目标。"
+        },
+        {
+          "role": "oxide_bulk",
+          "description": "相应氧化物体相",
+          "operation": "structure",
+          "consistency": "独立周期参考相，须含目标元素和氧。"
+        }
+      ],
+      "postprocessing": "水相离子不搭结构，由后处理用实验数据处理。"
+    },
+    "coordination": {
+      "name": "配位结合",
+      "roles": [
+        {
+          "role": "complex",
+          "description": "用户选定的络合物",
+          "operation": "aqueous speciate、template-check",
+          "consistency": "金属和游离金属一致，配体与已选择的配位及质子化模型匹配。"
+        },
+        {
+          "role": "aquo_metal",
+          "description": "相应的游离水合金属离子",
+          "operation": "aqueous template-check",
+          "consistency": "元素与络合物对应，以独立分子记录水合与形式电荷。"
+        },
+        {
+          "role": "ligand",
+          "description": "游离配体",
+          "operation": "aqueous template-check",
+          "consistency": "孤立结构采用相应质子化形态；显式配位水数可以变化。"
+        }
+      ]
+    },
+    "adsorption": {
+      "name": "络合物吸附",
+      "roles": [
+        {
+          "role": "adsorbed",
+          "description": "所选物种在宿主上的吸附态",
+          "operation": "mof scan-placement、aqueous counterion",
+          "consistency": "和裸宿主同胞；板片另核层数与固定层。带电物种进入周期结构时声明补偿。"
+        },
+        {
+          "role": "surface",
+          "description": "裸宿主",
+          "operation": "structure / mof extract-subnet",
+          "consistency": "与吸附态一致；三维框架声明 topology=framework。"
+        },
+        {
+          "role": "isolated_complex",
+          "description": "孤立络合物或目标离子",
+          "operation": "aqueous template-check",
+          "consistency": "对应所选吸附物；水置换或离子转移需在结构侧记中注明。"
+        }
+      ]
+    },
+    "interface": {
+      "name": "界面结合",
+      "roles": [
+        {
+          "role": "interface",
+          "description": "完整界面",
+          "operation": "hetero build",
+          "consistency": "给出两块板片各自的层数与固定层，作为两侧基准。"
+        },
+        {
+          "role": "slab_a",
+          "description": "界面第一侧单独板片",
+          "operation": "按界面提取板片",
+          "consistency": "保留界面晶胞以及第一侧层数和固定层。"
+        },
+        {
+          "role": "slab_b",
+          "description": "界面第二侧单独板片",
+          "operation": "按界面提取板片",
+          "consistency": "保留界面晶胞以及第二侧层数和固定层。"
+        }
+      ]
+    }
+  }
+}
+

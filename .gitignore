@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+node_modules/
+.runtime/
+.llm-materials/
+output/
+*.sqlite*
+*.zip
+*.zip.sha256

@@ -1,0 +1,288 @@
+{
+  "name": "[Ni(H₂O)₆]²⁺",
+  "formula": {
+    "Ni": 1,
+    "O": 6,
+    "H": 12
+  },
+  "formal_charge": 2,
+  "multiplicity": 3,
+  "spin_basis": "Ni(II) 八面体 d8，初始建议三重态。",
+  "coordination": {
+    "1": 6
+  },
+  "complete_bonds": true,
+  "bonds": [
+    {
+      "atoms": [
+        1,
+        2
+      ],
+      "order": 1,
+      "range_A": [
+        1.95,
+        2.18
+      ],
+      "source": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+      "reference_id": "octahedral-nickel-o"
+    },
+    {
+      "atoms": [
+        2,
+        3
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        2,
+        4
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        1,
+        5
+      ],
+      "order": 1,
+      "range_A": [
+        1.95,
+        2.18
+      ],
+      "source": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+      "reference_id": "octahedral-nickel-o"
+    },
+    {
+      "atoms": [
+        5,
+        6
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        5,
+        7
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        1,
+        8
+      ],
+      "order": 1,
+      "range_A": [
+        1.95,
+        2.18
+      ],
+      "source": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+      "reference_id": "octahedral-nickel-o"
+    },
+    {
+      "atoms": [
+        8,
+        9
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        8,
+        10
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        1,
+        11
+      ],
+      "order": 1,
+      "range_A": [
+        1.95,
+        2.18
+      ],
+      "source": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+      "reference_id": "octahedral-nickel-o"
+    },
+    {
+      "atoms": [
+        11,
+        12
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        11,
+        13
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        1,
+        14
+      ],
+      "order": 1,
+      "range_A": [
+        1.95,
+        2.18
+      ],
+      "source": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+      "reference_id": "octahedral-nickel-o"
+    },
+    {
+      "atoms": [
+        14,
+        15
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        14,
+        16
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        1,
+        17
+      ],
+      "order": 1,
+      "range_A": [
+        1.95,
+        2.18
+      ],
+      "source": "https://journals.iucr.org/e/issues/2013/09/00/kp2456/index.html",
+      "reference_id": "octahedral-nickel-o"
+    },
+    {
+      "atoms": [
+        17,
+        18
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    },
+    {
+      "atoms": [
+        17,
+        19
+      ],
+      "order": 1,
+      "range_A": [
+        0.73,
+        1.06
+      ],
+      "source": "https://journals.iucr.org/e/issues/2020/10/00/hb7903/index.html",
+      "reference_id": "crystallographic-oh"
+    }
+  ],
+  "status": "verified",
+  "geometry_source": "CCDC 1419884，IUCr VN2096。按反演对称生成 Ni 配位的全部六个水，保留晶体 H 坐标；Ni 平移至原点。",
+  "reference_range_policy": "单位 Å。range_A 是在引用的同类晶体键长附近取整并保留构象差异的工程检查区间。晶体学标准不确定度以原文为准。羧酸根的单、双键为一个共振式，两条边按相同离域键长范围检查。",
+  "atom_labels": [
+    "Ni1",
+    "O2",
+    "H2A",
+    "H2B",
+    "O3",
+    "H3A",
+    "H3B",
+    "O4",
+    "H4A",
+    "H4B",
+    "O2i",
+    "H2Ai",
+    "H2Bi",
+    "O3i",
+    "H3Ai",
+    "H3Bi",
+    "O4i",
+    "H4Ai",
+    "H4Bi"
+  ],
+  "water_count": 6,
+  "charge_balance": "Ni²⁺ 与 6 个中性水。",
+  "sources": [
+    {
+      "url": "https://journals.iucr.org/e/issues/2015/09/00/vn2096/index.html",
+      "entry": "CCDC 1419884，IUCr VN2096",
+      "locator": "Crystal data、Fractional atomic coordinates、Geometric parameters（Ni1–O2/3/4 及其反演配体）",
+      "conditions": "单晶 X 射线衍射，100 K",
+      "access_date": "2026-11-23"
+    }
+  ],
+  "units": "angstrom",
+  "access_date": "2026-11-23"
+}

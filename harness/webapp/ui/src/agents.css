@@ -1,0 +1,126 @@
+.run-flow {
+  --passed: #177353;
+  --waiting: #885410;
+  --active-run: #2367bc;
+  --wire: #687d94;
+}
+:root[data-theme=dark] .run-flow {
+  --passed: #83dfae;
+  --waiting: #f3bf67;
+  --active-run: #8dc4ff;
+  --wire: #9cacc2;
+}
+.run-flow .catalog-controls { align-items: center }
+.run-flow .catalog-controls label { flex: 0 1 auto }
+.workflow-choice { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; min-width: 0; }
+.run-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: .65em;
+  background: var(--page);
+}
+.run-board {
+  position: relative;
+  isolation: isolate;
+  width: max-content;
+  min-width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 1.85em;
+  padding: 1.1em 1em 3.3em;
+}
+.run-wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; color: var(--wire) }
+.run-wires path[data-kind=manual_return], .run-wires path[data-kind=optional] { stroke-dasharray: 5 4 }
+.run-wires text { font: var(--fs-small) var(--sans); fill: var(--muted) }
+.run-column { display: flex; width: 13em; flex-direction: column; justify-content: center; gap: 1.05em }
+.run-node {
+  --state-color: var(--muted);
+  z-index: 1;
+  padding: .65em .75em;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: .55em;
+}
+.run-node[data-state=passed] { --state-color: var(--passed) }
+.run-node[data-state=running] { --state-color: var(--active-run) }
+.run-node[data-state=waiting_human] { --state-color: var(--waiting); border-color: var(--waiting) }
+.run-state { display: flex; align-items: center; gap: .4em; font-size: var(--fs-small); color: var(--state-color) }
+.run-state::before { content: ''; width: .57em; height: .57em; flex: none; border-radius: 50%; background: currentColor; border: 1px solid currentColor }
+.run-node[data-state=pending] .run-state::before { background: transparent }
+.run-node[data-state=unknown] .run-state::before { background: transparent; border-style: dashed }
+.run-node-header { display: flex; align-items: baseline; justify-content: space-between; column-gap: .55em }
+.run-node-header .run-state { flex: none }
+.run-node h3 { margin: 0; font-size: 1rem; line-height: 1.4; font-weight: 650 }
+.run-model { margin: .35em 0 0; color: var(--muted); font-size: .83rem; overflow-wrap: anywhere }
+.run-description { margin: .35em 0 0; font-size: .9rem; line-height: 1.5 }
+.run-gate { color: var(--waiting); margin-right: .15em }
+.run-node a { display: inline-block; margin-top: .5em; font-size: var(--fs-small) }
+.run-reason { border-inline-start: 2px solid var(--waiting); padding-inline-start: .5em; margin-block: .4em }
+.run-node-details, .run-node-source, .run-observed { display: block; margin-block: .35rem; font-size: .72rem; color: var(--muted); }
+.run-node-details summary { cursor: pointer; }
+.run-node-progress { margin-block: .35rem; font-size: .78rem; }
+.run-node-progress[hidden] { display: none; }
+.run-refs { padding-inline-start: 1.25em }
+.run-refs code { display: block }
+.run-flow .catalog-list h3 { margin-block: .3em .1em }
+
+
+.run-board-compact {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: .75rem;
+  padding: .7rem 1.2rem .7rem .55rem;
+}
+.run-board-compact .run-column {
+  width: 100%;
+  flex-direction: row;
+  align-items: stretch;
+  gap: .48rem;
+}
+.run-board-compact .run-node {
+  box-sizing: border-box;
+  flex: 0 1 12rem;
+  min-width: 0;
+  padding: .35rem .5rem;
+}
+.run-board-compact .run-node h3 { font-size: .79rem; line-height: 1.25; }
+.run-board-compact .run-description,
+.run-board-compact .run-model { margin-top: .16rem; font-size: .69rem; line-height: 1.3; }
+.run-board-compact .run-state { margin-top: .2rem; font-size: .67rem; }
+.run-board-compact .run-node a { margin-top: .2rem; font-size: .67rem; }
+.run-board-compact .run-reason { font-size: .67rem; }
+
+.run-board-compact { max-width: 58rem; margin-inline: auto; gap: .95rem; padding: .9rem 1.35rem .9rem .85rem; }
+.run-board-closed-loop { row-gap: 1.45rem; }
+.run-board-compact .run-column { display: grid; grid-auto-columns: minmax(0,1fr); grid-auto-flow: column; }
+.run-board-compact .run-node { border-radius: .55rem; padding: .45rem .65rem; box-shadow: 0 1px 3px #17263812; overflow-wrap: anywhere; }
+.run-board-compact .run-node-header { display: flex; }
+.run-board-compact .run-node > a { display: block; }
+.run-board-compact .run-state { display: inline-flex; align-items:center; }
+.run-board-compact .run-gate { color: var(--active-run); }
+.run-board-compact .run-node:has(.run-gate) { border-inline-start: 3px solid var(--active-run); }
+.run-board-compact .run-wires path[data-kind=manual_return] { opacity: .65; stroke-width: 1; }
+.run-score { color:var(--ink); border-block-start:1px solid var(--line); margin-top:.35rem; padding-top:.25rem; font-size:.74rem; }
+.run-score summary { cursor:pointer; }
+.role-directory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr)); gap:.45rem; list-style:none; padding:0; }
+.role-directory li { padding:.5rem .6rem; border:1px solid var(--line); border-radius:.45rem; font-size:.81rem; }
+.role-directory p { margin: .25em 0 0; font-size: .75rem; color: var(--muted); }
+.role-directory small { display:block; color:var(--muted); overflow-wrap:anywhere; }
+
+.workflow-controls { margin-block: .75rem 1rem; }
+.workflow-current { margin-block: .4rem; }
+.workflow-controls select { margin-inline-start: .5rem; }
+.workflow-handoff { margin-top: .5rem; }
+.workflow-handoff textarea { width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: var(--paper); }
+
+.workflow-inventory { margin-block: .35rem; padding-inline-start: 1.5rem; font-size: var(--fs-small); }
+
+.run-delivery > summary, .run-feed-disclosure > summary { cursor: pointer; }
+.run-delivery > summary { list-style: none; }
+.run-delivery > summary::-webkit-details-marker { display: none; }
+.run-delivery-body { white-space: pre-wrap; overflow-wrap: anywhere; max-block-size: 24rem; overflow: auto; }
+.run-feed-disclosure { margin-block: 1rem; }

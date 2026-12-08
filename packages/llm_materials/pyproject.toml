@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llm-materials"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "dpdispatcher==1.0.3",
+    "filelock>=3.16,<4",
+    "llm-matgen>=0.5.0,<0.6",
+    "numpy>=1.26,<2.3",
+    "pydantic>=2.12,<3",
+    "pymatgen>=2024",
+    "scientific-reasoning==0.1.0",
+]
+
+[project.optional-dependencies]
+local-structure = ["ovito==3.17.1", "matplotlib>=3.8,<4"]
+diffusion = ["MDAnalysis==2.10.0", "tidynamics==1.1.2", "scipy>=1.13,<2"]
+transport = ["scipy>=1.13,<2", "matplotlib>=3.8,<4"]
+
+[project.scripts]
+llm-materials = "llm_materials.cli:entrypoint"
+
+[tool.setuptools.packages.find]
+where = ["src"]

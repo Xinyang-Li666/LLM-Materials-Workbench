@@ -1,0 +1,268 @@
+{
+  "name": "[UO₂(H₂O)₅]²⁺",
+  "formula": {
+    "U": 1,
+    "O": 7,
+    "H": 10
+  },
+  "formal_charge": 2,
+  "multiplicity": 1,
+  "spin_basis": "闭壳层初始建议",
+  "coordination": {
+    "1": 7
+  },
+  "complete_bonds": true,
+  "bonds": [
+    {
+      "atoms": [
+        1,
+        2
+      ],
+      "order": 2,
+      "range_A": [
+        1.74,
+        1.81
+      ],
+      "source": "https://escholarship.org/content/qt3v953158/qt3v953158_noSplash_bd29811f138f605c3c7f862d577cc393.pdf",
+      "reference_id": "uranyl-axial-oxo"
+    },
+    {
+      "atoms": [
+        1,
+        3
+      ],
+      "order": 2,
+      "range_A": [
+        1.74,
+        1.81
+      ],
+      "source": "https://escholarship.org/content/qt3v953158/qt3v953158_noSplash_bd29811f138f605c3c7f862d577cc393.pdf",
+      "reference_id": "uranyl-axial-oxo"
+    },
+    {
+      "atoms": [
+        1,
+        4
+      ],
+      "order": 1,
+      "range_A": [
+        2.26,
+        2.66
+      ],
+      "source": "https://escholarship.org/content/qt3v953158/qt3v953158_noSplash_bd29811f138f605c3c7f862d577cc393.pdf",
+      "reference_id": "uranyl-aqua"
+    },
+    {
+      "atoms": [
+        4,
+        5
+      ],
+      "order": 1,
+      "range_A": [
+        0.92,
+        1.02
+      ],
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "reference_id": "water-oh"
+    },
+    {
+      "atoms": [
+        4,
+        6
+      ],
+      "order": 1,
+      "range_A": [
+        0.92,
+        1.02
+      ],
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "reference_id": "water-oh"
+    },
+    {
+      "atoms": [
+        1,
+        7
+      ],
+      "order": 1,
+      "range_A": [
+        2.26,
+        2.66
+      ],
+      "source": "https://escholarship.org/content/qt3v953158/qt3v953158_noSplash_bd29811f138f605c3c7f862d577cc393.pdf",
+      "reference_id": "uranyl-aqua"
+    },
+    {
+      "atoms": [
+        7,
+        8
+      ],
+      "order": 1,
+      "range_A": [
+        0.92,
+        1.02
+      ],
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "reference_id": "water-oh"
+    },
+    {
+      "atoms": [
+        7,
+        9
+      ],
+      "order": 1,
+      "range_A": [
+        0.92,
+        1.02
+      ],
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "reference_id": "water-oh"
+    },
+    {
+      "atoms": [
+        1,
+        10
+      ],
+      "order": 1,
+      "range_A": [
+        2.26,
+        2.66
+      ],
+      "source": "https://escholarship.org/content/qt3v953158/qt3v953158_noSplash_bd29811f138f605c3c7f862d577cc393.pdf",
+      "reference_id": "uranyl-aqua"
+    },
+    {
+      "atoms": [
+        10,
+        11
+      ],
+      "order": 1,
+      "range_A": [
+        0.92,
+        1.02
+      ],
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "reference_id": "water-oh"
+    },
+    {
+      "atoms": [
+        10,
+        12
+      ],
+      "order": 1,
+      "range_A": [
+        0.92,
+        1.02
+      ],
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "reference_id": "water-oh"
+    },
+    {
+      "atoms": [
+        1,
+        13
+      ],
+      "order": 1,
+      "range_A": [
+        2.26,
+        2.66
+      ],
+      "source": "https://escholarship.org/content/qt3v953158/qt3v953158_noSplash_bd29811f138f605c3c7f862d577cc393.pdf",
+      "reference_id": "uranyl-aqua"
+    },
+    {
+      "atoms": [
+        13,
+        14
+      ],
+      "order": 1,
+      "range_A": [
+        0.92,
+        1.02
+      ],
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "reference_id": "water-oh"
+    },
+    {
+      "atoms": [
+        13,
+        15
+      ],
+      "order": 1,
+      "range_A": [
+        0.92,
+        1.02
+      ],
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "reference_id": "water-oh"
+    },
+    {
+      "atoms": [
+        1,
+        16
+      ],
+      "order": 1,
+      "range_A": [
+        2.26,
+        2.66
+      ],
+      "source": "https://escholarship.org/content/qt3v953158/qt3v953158_noSplash_bd29811f138f605c3c7f862d577cc393.pdf",
+      "reference_id": "uranyl-aqua"
+    },
+    {
+      "atoms": [
+        16,
+        17
+      ],
+      "order": 1,
+      "range_A": [
+        0.92,
+        1.02
+      ],
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "reference_id": "water-oh"
+    },
+    {
+      "atoms": [
+        16,
+        18
+      ],
+      "order": 1,
+      "range_A": [
+        0.92,
+        1.02
+      ],
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "reference_id": "water-oh"
+    }
+  ],
+  "geometry_source": "Yang 等，PCCP 2024，DOI 10.1039/D4CP01569J，ESI Table S5 (1)，Bohr 转 Å 并平移到 U 为原点。",
+  "sources": [
+    {
+      "url": "https://www.rsc.org/suppdata/d4/cp/d4cp01569j/d4cp01569j1.pdf",
+      "locator": "Tables S2、S4、S5 (1)",
+      "conditions": "分子第一水合层，B3LYP/COSMO 计算几何。",
+      "access_date": "2026-11-23"
+    },
+    {
+      "url": "https://escholarship.org/content/qt3v953158/qt3v953158_noSplash_bd29811f138f605c3c7f862d577cc393.pdf",
+      "locator": "EXAFS Table 2，印刷页15，样品 I–IV",
+      "conditions": "溶液中多物种样品拟合；对应的是平均壳层距离。",
+      "access_date": "2026-11-23"
+    },
+    {
+      "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "locator": "Experimental geometry，O–H",
+      "conditions": "气相 H₂O，作为配位水分子内部键检查的参考。",
+      "access_date": "2026-11-23"
+    }
+  ],
+  "status": "verified",
+  "units": "angstrom",
+  "notes": "U(VI) 闭壳层单重态为初始建议；轴向2、赤道5，配位数包含两个轴向氧。文献未报告所列工程上下限本身。",
+  "reference_details": {
+    "axial_A": 1.753,
+    "axial_locator": "Yang ESI Table S2，B3LYP/COSMO 对应物种，四舍五入到 0.001 Å",
+    "axial_range_basis": "检查带 1.74–1.81 Å 覆盖本组四个物种的文献值 1.753–1.800 Å，以及 EXAFS 的约 0.01 Å 误差。",
+    "bond_criteria": "单条键使用元数据内所列检查带。配位水和 U–F 的文献均值随溶剂化和计算方法改变；检查带是结构初筛容差。"
+  }
+}
