@@ -20,6 +20,14 @@
 
 工作台负责展示和追溯。新增数据、制定方案、修改报告和安排计算主要通过对话完成。只有接入相应的数据源、模型或执行环境后，页面才会显示自己的研究记录。
 
+## LLM-MatGen · 项目沿革与致谢
+
+特别感谢 [@wyz-eceshi](https://github.com/wyz-eceshi) 在[原版 LLM-MatGen](https://github.com/Xinyang-Li666/LLM-MatGen) 基础上持续投入开发，进一步拓展了材料晶体结构建模能力。也感谢所有为 LLM-MatGen 贡献代码、文档和使用反馈的同事。
+
+如果你正在构建缺陷、晶界、异质界面或位错模型，欢迎查看 [@wyz-eceshi 维护的 LLM-MatGen](https://github.com/wyz-eceshi/LLM-MatGen) 及其[发布记录](https://github.com/wyz-eceshi/LLM-MatGen/releases)。该扩展项目提供 11 类结构生成器，支持导出 POSCAR、CIF 和 LAMMPS data 文件。
+
+本仓库随附的 LLM-MatGen 版本为 **0.5.0**，详见[集成来源](packages/llm_matgen/UPSTREAM.toml)。两个仓库独立发布，版本号不能直接比较。扩展项目中的功能请以对应版本的说明为准。
+
 ## 先看一次演示
 
 准备 Windows x64、Python 3.11 x64 和可访问的 Python 依赖源。使用发布包无需 Node.js。
