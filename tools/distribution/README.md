@@ -1,5 +1,15 @@
 # LLM-Materials-Workbench
 
+本测试版不含个人数据库、私有加速部署和凭证。个人 Gemini 中继已停用。可选数据接入见 [本地数据说明](docs/operations/private-release.md)。本轮只做离线检查，未联验真实集群和付费模型。
+
+## 科研计算 Agent · 计算方法和模型选择
+
+方法目录收录 14 项，含 4 项计算配方、1 项分析入口、3 项离线处理和 6 项指导。新增热膨胀、DeepMD 训练与两相、三相共存的准备示例。准备输入不会提交远端作业。
+
+先用 `llm-materials methods --query MSD` 检索，再用 `llm-materials methods --show 方法ID` 核对输入、单位和适用条件。方法参考 docs/operations/computation-methods.md。
+新委托或明确要求换模型时，先刷新当前宿主可选模型和推理强度，用 `llm-materials recommend-models --catalog models.json` 生成建议，见 docs/operations/model-recommendations.md。确认后再通过原绑定流程登记。不得静默替换在途模型，不把建议当成真实派发回执。
+
+
 材料科研工作台的 Windows 公开测试版。工作台提供本地报告、材料数据、工具目录和科研协作轨迹，随包安装材料计算编排与 LLM-MatGen。
 
 ## 快速试用

@@ -1,0 +1,48 @@
+{
+  "template": {
+    "model": {
+      "type_map": [
+        "Si"
+      ],
+      "descriptor": {
+        "type": "se_e2_a",
+        "sel": [
+          32
+        ],
+        "rcut": 5,
+        "rcut_smth": 4.5
+      },
+      "fitting_net": {
+        "neuron": [
+          32,
+          32,
+          32
+        ]
+      }
+    },
+    "training": {
+      "numb_steps": 100,
+      "training_data": {
+        "systems": [
+          "train/a"
+        ],
+        "batch_size": 1
+      },
+      "validation_data": {
+        "systems": [
+          "valid/b"
+        ],
+        "batch_size": 1,
+        "numb_batch": 1
+      }
+    }
+  },
+  "seeds": [
+    11,
+    29
+  ],
+  "groups": {
+    "train/a": "sample-A",
+    "valid/b": "sample-B"
+  }
+}

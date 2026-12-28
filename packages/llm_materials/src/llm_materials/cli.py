@@ -30,6 +30,12 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--project-root", type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
 
+    from llm_materials.recipes import catalog
+
+    catalog.arguments(commands.add_parser("methods", help="只读查询计算方法"))
+    recommend = commands.add_parser("recommend-models", help="按宿主清单只读推荐模型")
+    recommend.add_argument("--catalog", type=Path, required=True)
+    recommend.add_argument("--codex-only", action="store_true")
     project = commands.add_parser("project")
     project_commands = project.add_subparsers(dest="project_command", required=True)
     create = project_commands.add_parser("create")
@@ -74,6 +80,14 @@ def _state_result(service: WorkflowService, project_id: str) -> dict[str, object
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "recommend-models":
+        from llm_materials.routing import recommendations
+
+        return recommendations.run(args)
+    if args.command == "methods":
+        from llm_materials.recipes import catalog
+
+        return catalog.run(args)
     if args.command == "config":
         return _handle_config(args)
     try:

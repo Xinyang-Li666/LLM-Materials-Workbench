@@ -62,6 +62,7 @@ def _links(markdown: str, destination: Path, root: Path) -> None:
         if parts.fragment:
             headings = re.findall(r"^#+ +(.+)$", text or "", re.M)
             anchors = {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in headings}
+            anchors.update(re.findall(r'(?m)^\s*<a id="([\w.-]+)"></a>\s*$', text or ""))
             if unquote(parts.fragment) not in anchors:
                 raise ValueError("missing report heading: " + target)
 

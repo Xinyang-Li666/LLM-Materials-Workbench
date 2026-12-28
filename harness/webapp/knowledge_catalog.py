@@ -18,6 +18,7 @@ from starlette.responses import JSONResponse, Response
 from harness.services.mcp import Rejection
 from harness.services.workbench_commands import _memory_capabilities
 
+from harness.services.experience_overlay import note_bytes, overlay
 from . import knowledge
 from .contracts import (
     JSON_LIMIT,
@@ -127,6 +128,16 @@ def library(session, catalog, source, detail_id):
         for note in catalog.get("wiki") or []
         if isinstance(note, dict) and "path" in note
     }
+    # Build topic hints only from the authorized Wiki descriptors. A filename
+    # alone may classify a title, but never grants access to a note or a PDF.
+    by_file, by_folder = {}, {}
+    for path, desc in notes.items():
+        if not isinstance(path, str) or not desc.get("topic_id"):
+            continue
+        parts = path.split("/")
+        if len(parts) == 4 and parts[0] == "wiki" and parts[2] == "literature" and parts[-1].endswith(".md"):
+            by_file.setdefault(parts[-1], []).append((desc["topic_id"], parts[1]))
+            by_folder.setdefault(parts[1], set()).add(desc["topic_id"])
     for ordinal, (key, row) in enumerate(index.items()):
         if key in {"updated", "count", "metadata", "_meta", "schema_version"}:
             continue
@@ -149,8 +160,21 @@ def library(session, catalog, source, detail_id):
             if target and target["id"] in session.grant.aids:
                 targets.append(target_fields(target))
         key_id = sha256(key.encode()).hexdigest()
-        # Only the index's explicit relative note path may join two registrations.
-        note = notes.get("wiki/" + row["path"]) if isinstance(row.get("path"), str) else None
+        note = None
+        topic_id, label = row.get("topic_id"), None
+        relative = row.get("path")
+        if isinstance(relative, str) and relative:
+            # SciCrucible indexes use both paths relative to wiki/ and paths from the repository root.
+            path = relative if relative.startswith("wiki/") else "wiki/" + relative
+            parts = path.split("/")
+            if (len(parts) == 4 and parts[2] == "literature" and parts[-1].endswith(".md")
+                    and parts[1] in by_folder and len(by_folder[parts[1]]) == 1):
+                topic_id, label = next(iter(by_folder[parts[1]])), parts[1]
+                note = notes.get(path)
+        elif not relative and isinstance(row.get("file"), str):
+            candidates = by_file.get(row["file"], ())
+            if len(candidates) == 1 and topic_id in (None, candidates[0][0]):
+                topic_id, label = candidates[0]
         item = entry(
             key_id,
             "library",
@@ -158,7 +182,8 @@ def library(session, catalog, source, detail_id):
             source,
             f"entry:{ordinal}",
             doi=doi,
-            topic_id=note["topic_id"] if note else row.get("topic_id"),
+            topic_id=topic_id,
+            topic_label=label,
             pdf_targets=targets,
         )
         authors = bibliography_authors(row.get("authors"))
@@ -186,6 +211,7 @@ def library(session, catalog, source, detail_id):
 
 def documents(catalog, category, sources, detail_id, aids):
     items, excerpts, failed, rules, samples = [], {}, False, False, 0
+    failed = category == "wiki" and catalog.get("experience_error", False)
     for source in sources:
         try:
             parts = checked_parts(source["path"])
@@ -210,7 +236,7 @@ def documents(catalog, category, sources, detail_id, aids):
             if is_pdf:
                 registered_pdf(catalog, source)
             else:
-                body = registered_bytes(catalog, source).decode("utf-8-sig")
+                body = note_bytes(catalog, source).decode("utf-8-sig")
             heading = next(
                 (line[2:].strip() for line in (body or "").splitlines() if line.startswith("# ")),
                 None,
@@ -223,6 +249,7 @@ def documents(catalog, category, sources, detail_id, aids):
                 "document",
                 topic_id=source.get("topic_id"),
                 subdir=parts[2] if category == "wiki" else None,
+                **({"topic_label": parts[1]} if category == "wiki" else {}),
             )
             target = source.get("target")
             if is_pdf and target and target["id"] in aids:
@@ -295,7 +322,7 @@ def authorized_catalog(session, state):
                 visible["library"]["holdings"] = [
                     row for row in holdings if isinstance(row, dict) and allowed(row)
                 ]
-    return visible
+    return overlay(state.pin, visible)
 
 
 def section(session, state, catalog, category, detail_id=None):
@@ -314,8 +341,9 @@ def section(session, state, catalog, category, detail_id=None):
         if category == "library":
             return library(session, catalog, catalog[category], detail_id)
         return documents(catalog, category, catalog[category], detail_id, session.grant.aids)
-    except BAD_SOURCE:
-        return [], unknown, coverage("partial", "unreadable"), {}
+    except BAD_SOURCE as exc:
+        changed = category == "library" and isinstance(exc, Fault) and exc.status == 409
+        return [], unknown, coverage("partial", "source_changed" if changed else "unreadable"), {}
 
 
 def catalog_states(queries, session, params, resolve):
@@ -397,21 +425,21 @@ def merged_groups(rows, category, filters, current_project, *, local_mode=False)
 
 def aggregate_sections(states, category, unavailable):
     rows, available = [], []
+    issues = [dict(project_id=pid, reason="unreadable") for pid in unavailable]
     for scoped, state, catalog in states:
         items, counts, status, _ = section(scoped, state, catalog, category)
         rows.append((scoped, state, items))
+        if status["reason"] in {"unreadable", "source_changed"}:
+            issues.append(dict(project_id=scoped.project_id, reason=status["reason"]))
         if status["status"] != "no_source":
             available.append((counts, status))
-    if unavailable:
+    if issues:
         status = coverage("partial", "unreadable")
     elif not available:
         status = coverage("no_source", "unbound")
     else:
-        unreadable = any(st["reason"] == "unreadable" for _, st in available)
-        status = coverage("partial", "unreadable") if unreadable else next(
-            (st for _, st in available if st["status"] == "partial"), coverage()
-        )
-    return rows, available, status
+        status = next((st for _, st in available if st["status"] == "partial"), coverage())
+    return rows, available, status, issues
 
 
 def original_scope(session):
@@ -442,11 +470,22 @@ def target_digest(catalog, category, item, target):
 def global_data(session, view, params, states, source_projects, version, unavailable):
     category = params.get("category")
     if view == "categories":
+        if params.get("summary") == "registration":
+            # First paint needs authorized categories, not a full index scan or memory worker.
+            registered = {key for _, _, catalog in states for key in catalog if key in UNITS}
+            if any(knowledge.memory_source(state.pin)[0] for _, state, _ in states):
+                registered.add("memory")
+            return {"categories": [
+                dict(id=key, label=label,
+                     availability="available" if key in registered else "unbound" if key in UNITS else "disabled",
+                     counts=[])
+                for key, label in LABELS.items()
+            ], "source_projects": source_projects}
         cards = []
         for key, label in LABELS.items():
             availability, counts = "disabled", []
             if key in UNITS:
-                rows, available, status = aggregate_sections(states, key, unavailable)
+                rows, available, status, _ = aggregate_sections(states, key, unavailable)
                 availability = {"ready": "available", "partial": "partial",
                                 "no_source": "unbound"}[status["status"]]
                 dois = {item["doi"] for _, _, items in rows for item in items if item["doi"]}
@@ -462,9 +501,9 @@ def global_data(session, view, params, states, source_projects, version, unavail
             cards.append(dict(id=key, label=label, availability=availability, counts=counts))
         return {"categories": cards, "source_projects": source_projects}
 
-    rows, _, status = aggregate_sections(states, category, unavailable)
+    rows, _, status, issues = aggregate_sections(states, category, unavailable)
     filters = {k: params[k] for k in ("topic_id", "subdir") if k in params}
-    grouped = merged_groups(rows, category, filters, session.project_id,
+    grouped = merged_groups(rows, category, {} if category == "library" else filters, session.project_id,
                             local_mode=params.get("scope") == "project")
     if view == "entry":
         found = grouped.get(params["entry_id"])
@@ -498,7 +537,15 @@ def global_data(session, view, params, states, source_projects, version, unavail
         return dict(item=item, excerpt=excerpt, refs=refs, links=links, coverage=status)
 
     selected = [value[0] for value in grouped.values()]
-    snapshot = signature([version, selected, status]) if status["status"] != "no_source" else None
+    topics = {}
+    if category == "library":
+        for item in selected:
+            topic = item["topic_id"]
+            if topic:
+                topics.setdefault(topic, dict(id=topic, label=item.get("topic_label") or topic, count=0))["count"] += 1
+        if filters:
+            selected = [item for item in selected if all(item[k] == v for k, v in filters.items())]
+    snapshot = signature([version, selected, status, issues]) if status["status"] != "no_source" else None
     scope = json.dumps([session.binding(), session.project_id, category, filters,
                         params.get("scope"), params.get("source_project")]).encode()
     start = 0
@@ -513,8 +560,9 @@ def global_data(session, view, params, states, source_projects, version, unavail
         status = coverage("zero_match", "no_matches")
     end = min(start + 25, len(selected))
     while True:
-        page = dict(items=selected[start:end], snapshot=snapshot, coverage=status,
-                    source_projects=source_projects,
+        page = dict(items=selected[start:end], snapshot=snapshot, coverage=status, total_count=len(selected),
+                    source_projects=source_projects, source_issues=issues,
+                    library_topics=sorted(topics.values(), key=lambda t: (-t["count"], t["label"])) if not start else [],
                     next_cursor=knowledge.encode_cursor(session, scope, snapshot, end)
                     if end < len(selected) else None)
         if len(JSONResponse(page).body) <= JSON_LIMIT:
@@ -526,9 +574,9 @@ def global_data(session, view, params, states, source_projects, version, unavail
 
 def prepare_global_catalog(queries, session, view, params, resolve):
     shared = {"scope", "source_project"}
-    allowed = {"categories": set(), "entries": {"category", "topic_id", "subdir", "cursor"},
+    allowed = {"categories": {"summary"}, "entries": {"category", "topic_id", "subdir", "cursor"},
                "entry": {"category", "entry_id", "version"}}[view] | shared
-    if (params.keys() - allowed or not all(params.values()) or
+    if (params.keys() - allowed or not all(params.values()) or params.get("summary") not in {None, "registration"} or
         (view != "categories" and params.get("category") not in {"library", "wiki", "published"}) or
         (view == "entry" and not {"entry_id", "version"} <= params.keys()) or
         ("subdir" in params and (params["category"] != "wiki" or params["subdir"] not in SUBDIRS))):
@@ -604,7 +652,7 @@ def prepare_original(queries, session, params, resolve):
 
     registered = None if kind == "document" else pdf_registration(catalog, source)
     if kind == "document":
-        response = Response(registered_bytes(catalog, source), media_type="text/plain",
+        response = Response(note_bytes(catalog, source), media_type="text/plain",
                             headers={"Cache-Control": "private,no-store",
                                      "Cross-Origin-Resource-Policy": "same-origin",
                                      "X-Content-Type-Options": "nosniff"})
@@ -634,7 +682,7 @@ def prepare_original(queries, session, params, resolve):
             registered_pdf(current_catalog, registered)
             fresh_body = response.body
         else:
-            fresh_body = registered_bytes(current_catalog, current_source)
+            fresh_body = note_bytes(current_catalog, current_source)
         if sha256(fresh_body).hexdigest() != digest:
             raise Fault(409)
         check_literals(response.body, current.reads, state.reads, active.reads, fresh.reads)

@@ -45,6 +45,7 @@ class InvalidTransition(RuntimeError):
 TRANSITIONS: dict[tuple[WorkflowPhase | None, EventType], WorkflowPhase] = {
     (None, EventType.PROJECT_CREATED): WorkflowPhase.DRAFT,
     (WorkflowPhase.DRAFT, EventType.DESIGN_DRAFTED): WorkflowPhase.DESIGN_REVIEW,
+    (WorkflowPhase.DESIGN_REVIEW, EventType.DESIGN_DRAFTED): WorkflowPhase.DESIGN_REVIEW,
     (WorkflowPhase.DESIGN_APPROVED, EventType.DESIGN_DRAFTED): WorkflowPhase.DESIGN_REVIEW,
     (WorkflowPhase.PLAN_REVIEW, EventType.DESIGN_DRAFTED): WorkflowPhase.DESIGN_REVIEW,
     (WorkflowPhase.PLAN_APPROVED, EventType.DESIGN_DRAFTED): WorkflowPhase.DESIGN_REVIEW,
@@ -97,7 +98,15 @@ def fold_events(events: list[WorkflowEvent]) -> ProjectState:
         raise InvalidTransition("cannot fold an empty event stream")
     phase: WorkflowPhase | None = None
     project_id = events[0].project_id
-    for event in events:
+    for pos, event in enumerate(events):
+        if phase is WorkflowPhase.DESIGN_REVIEW and event.event_type is EventType.DESIGN_DRAFTED:
+            prior = events[pos-1].payload
+            ref = prior.get("pending_approval") or prior
+            if (event.payload.get("replaces") != {k:ref.get(k) for k in ("artifact_version","artifact_hash")}
+                    or event.payload.get("artifact_type") != "design"
+                    or event.payload.get("artifact_version",0) <= ref.get("artifact_version",0)
+                    or event.payload.get("artifact_hash") == ref.get("artifact_hash")):
+                raise InvalidTransition("pending design replacement mismatch")
         if event.project_id != project_id:
             raise InvalidTransition("one state fold cannot contain multiple projects")
         if phase is WorkflowPhase.ARCHIVED:

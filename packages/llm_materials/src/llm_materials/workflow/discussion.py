@@ -88,7 +88,14 @@ class ResearchDesignDraft(StrictContract):
     evidence_refs: NonEmptyStrings
 
 
+class PendingDesignRef(StrictContract):
+    artifact_version: int = Field(ge=1, strict=True)
+    artifact_hash: Sha256Hex
+
+
 class DesignReviewSubmission(StrictContract):
+    replaces: PendingDesignRef | None = None
+    reopen_approved: PendingDesignRef | None = None
     expected_revision: int = Field(ge=1)
     draft: ResearchDesignDraft
 

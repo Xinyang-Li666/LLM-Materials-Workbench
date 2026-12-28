@@ -131,13 +131,21 @@ button:disabled { opacity: .55; cursor: default }
 .source-entry { margin-top: 1em; border-top: 1px solid var(--line) }
 .source-entry small { display: block }
 .source-entry a[role=link] { color: var(--blue); text-decoration: underline; cursor: pointer }
-.tool-grid { display: grid; gap: .75em; grid-template-columns: repeat(2,minmax(0,1fr)) }
+.tool-grid { display: grid; align-items: start; gap: .75em; grid-template-columns: repeat(2,minmax(0,1fr)) }
 .tool-group, .tool-cards { display: contents }
 .tool-group > p, .tool-group > button { grid-column: 1 / -1; justify-self: start }
 @media (width < 540px) { .tool-grid { grid-template-columns: minmax(0,1fr) } }
 .tool-card { padding: 1em; background: var(--page); border: 1px solid var(--line); border-radius: 8px }
-.tool-card h3 { margin: 0 0 .35em }
+.tool-card .card-head { display: grid; justify-items: start; gap: .4em; margin-bottom: .35em }
+.tool-card h3 { margin: 0 }
+.tool-card .tool-purpose { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden }
+.tool-card details[open] { border-top: 1px solid var(--line); margin-top: .65em; padding-top: .5em }
+.source-warning { border-left: 3px solid var(--blue); padding: .25em 1em; margin: .7em 0; background: var(--tint) }
+.source-warning p { margin: .35em 0 }
 .tool-card p { margin: .5em 0 }
+.library-topics:not(:empty) { display: flex; flex-wrap: wrap; gap: .45em; margin-bottom: .75em }
+.library-topics button { font-size: inherit; padding: .32em .72em; max-width: 100%; white-space: normal }
+.library-topics button[aria-current] { border-color: var(--blue); color: var(--blue); background: var(--tint) }
 .catalog-controls select { max-width: 95% }
 .document-body { min-width: 0 }
 .document-body .report-layout { grid-template-columns: minmax(0,1fr) }
@@ -182,3 +190,8 @@ button:disabled { opacity: .55; cursor: default }
 @media (width < 480px) {
   .document-drawer { width: 100%; max-width: 100% }
 }
+
+.branch-report-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; margin-block:.4rem 1rem }
+.branch-report-controls .document-toggle { margin:0 }
+.branch-report-controls select { min-width:0; max-width:min(100%,32rem); text-overflow:ellipsis }
+.branch-report-controls small { overflow-wrap:anywhere }

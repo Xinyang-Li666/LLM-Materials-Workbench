@@ -50,6 +50,7 @@ class StageRequest(StrictContract):
     sources: dict[str, Artifact]
     model: FrozenModelBinding | None
     owner_stage: bool = Field(default=False, exclude_if=lambda value: not value)
+    evidence_objective: NonEmptyStr | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class StageReceipt(StrictContract):
@@ -83,6 +84,7 @@ class WorkflowRunner:
         authorize_revision: Callable[[Scope, StageRevision, StageReceipt], None] | None = None,
         resolve_intent: Callable[[Scope, int], ResearchIntent | None] | None = None,
         approve_plan: Callable[[StageRequest], StageReceipt | None] | None = None,
+        deliver_report: Callable[[Scope, dict, Artifact], None] | None = None,
     ):
         self.store = store
         self.authorize_dispatch = authorize_dispatch
@@ -92,6 +94,7 @@ class WorkflowRunner:
         self.authorize_revision = authorize_revision
         self.resolve_intent = resolve_intent
         self.approve_plan = approve_plan
+        self.deliver_report = deliver_report
 
     def _path(self, scope: Scope, round_id: str):
         base = self.store._path(scope)
@@ -226,7 +229,7 @@ class WorkflowRunner:
             self._save(path, state)
             return state
 
-    def _request(self, scope, round_id, revision, binding, stage, sources, entries):
+    def _request(self, scope, round_id, revision, binding, stage, sources, entries, intent=None):
         seat = "lead" if stage == "synthesis" else stage
         model = None
         workflow = bound_workflow(binding)
@@ -246,7 +249,8 @@ class WorkflowRunner:
             {key: artifact.model_dump(mode="json") for key, artifact in sources.items()},
         ])
         return StageRequest(scope=scope, round_id=round_id, stage=stage, dispatch_id=dispatch_id,
-                            sources=sources, model=model, owner_stage=stage in workflow.owner_stages)
+                            sources=sources, model=model, owner_stage=stage in workflow.owner_stages,
+                            evidence_objective=intent.objective if intent and stage == "evidence" else None)
 
     def _intent(self, scope, revision, workflow):
         if workflow.id != "research-loop" or workflow.version < 3:
@@ -326,6 +330,10 @@ class WorkflowRunner:
                 state["intent_mode"] = intent.mode
             entries = state["entries"]
             sources = {"prior-round": Artifact.model_validate(record["input"])} if record["input"] else {}
+            if "delivery" in record:
+                target = record["delivery"]
+                sources["research-branch"] = Artifact(ref="branch:" + target["branch_id"],
+                                                       sha256=target["target_digest"])
             if intent:
                 sources["confirmed-intent"] = intent.approval
             for index, revision_record in enumerate(state.get("revisions", []), 1):
@@ -352,7 +360,7 @@ class WorkflowRunner:
                     return state
                 pending = [stage for stage in batch if stage not in entries]
                 requests = [
-                    self._request(scope, round_id, revision, binding, stage, sources, entries)
+                    self._request(scope, round_id, revision, binding, stage, sources, entries, intent)
                     for stage in pending
                 ]
                 for request in requests:
@@ -382,6 +390,18 @@ class WorkflowRunner:
                         return state
                     sources[stage] = Artifact.model_validate(receipt["artifact"])
             deliverable = sources[workflow.stages[-1][-1]]
+            if "delivery" in record:
+                from .branch_delivery import delivery_status
+                item = dict(**record,**scope.model_dump(mode="json"))
+                project = self.store.root / scope.project_id
+                status = delivery_status(project,item,deliverable.model_dump(mode="json"))
+                if status["status"] != "verified":
+                    if self.deliver_report is None:
+                        state["waiting_for"] = "report_delivery"
+                        self._save(path,state)
+                        return state
+                    self.deliver_report(scope,item,deliverable)
+                state.pop("waiting_for",None)
             self.store.close_round(scope, round_id, deliverable)
             state["state"] = "closed"
             state["deliverable"] = deliverable.model_dump(mode="json")

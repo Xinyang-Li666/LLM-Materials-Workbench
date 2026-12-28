@@ -51,6 +51,14 @@ LABELS = {
 }
 
 
+def _lattice_component(record):
+    identity = record.get("material_identity") or {}
+    return (
+        identity.get("thermal_conductivity_source_kind") == "lattice_separated"
+        or "kappa_lattice_derived" in record.get("properties", {})
+    )
+
+
 def reported_formula(identity):
     """Use the source's reported bulk formula, preserving original stoichiometry."""
     for key in ("measured_composition", "nominal_composition"):
@@ -210,7 +218,7 @@ def prepare_material_table(queries, session, pid, params):
                     "kind": obs.kind,
                     **({"value_notes": {"thermal_conductivity": "晶格分量"}}
                        if row["id"] == "thermal-conductivity" and
-                       "kappa_lattice_derived" in source_records.get(rid, {}).get("properties", {}) else {}),
+                       _lattice_component(source_records.get(rid, {})) else {}),
                     "values": {f.id: obs.cells[f.id][0]["value"] for f in fields},
                 }
             )

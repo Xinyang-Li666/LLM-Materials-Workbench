@@ -43,7 +43,10 @@ class PreparationError(RuntimeError):
 class RemoteRootRegistry:
     """Private, shared local record of confirmed remote roots per SSH host and port."""
 
-    def __init__(self, state_root: Path) -> None:
+    def __init__(self, state_root: Path, *, branch_id: str | None = None) -> None:
+        if branch_id is not None and not re.fullmatch(r"[a-z][a-z0-9-]{0,47}", branch_id):
+            raise PreparationError("invalid research branch")
+        self.branch_id = branch_id
         self.state_root = state_root.resolve()
         self.path = self.state_root / "remote-root-bindings.json"
 
@@ -52,16 +55,43 @@ class RemoteRootRegistry:
             return ()
         try:
             payload = json.loads(self.path.read_text(encoding="utf-8"))
-            if not isinstance(payload, list) or any(
-                not isinstance(item, dict)
-                or set(item) != {"project_id", "cluster_id", "server_id", "remote_root"}
-                or not all(isinstance(value, str) for value in item.values())
-                for item in payload
-            ):
-                raise ValueError("invalid remote root bindings")
+            self.check_rows(payload)
             return tuple(payload)
         except (OSError, ValueError) as exc:
             raise PreparationError("remote root registry is unreadable or invalid") from exc
+
+    @staticmethod
+    def check_rows(rows):
+        if not isinstance(rows, list) or any(
+            not isinstance(item, dict)
+            or set(item) - {"branch_id"} != {"project_id", "cluster_id", "server_id", "remote_root"}
+            or ("branch_id" in item and not re.fullmatch(r"[a-z][a-z0-9-]{0,47}", str(item["branch_id"])))
+            or not all(isinstance(value, str) for value in item.values())
+            for item in rows
+        ):
+            raise PreparationError("invalid remote root bindings")
+        seen = {}
+        for item in rows:
+            server = item["server_id"].casefold()
+            root = PurePosixPath(item["remote_root"])
+            if (root.anchor != "/" or not root.parts[1:] or ".." in root.parts
+                    or "\\" in item["remote_root"] or str(root) != item["remote_root"]):
+                raise PreparationError("invalid remote project root")
+            identity = (item["project_id"], item.get("branch_id"))
+            for owner, previous in seen.setdefault(server, []):
+                if owner == identity or root.is_relative_to(previous) or previous.is_relative_to(root):
+                    raise PreparationError("remote root would overlap another project or branch")
+            seen[server].append((identity,root))
+
+    def registration(self, project_id, profile):
+        row = dict(project_id=project_id, cluster_id=profile.cluster_id,
+                   server_id=self._server_id(profile), remote_root=profile.remote_root)
+        if self.branch_id:
+            if getattr(profile, "approved_remote_root", None) != profile.remote_root:
+                raise PreparationError("branch remote root must be explicitly approved")
+            row["branch_id"] = self.branch_id
+        self.check_rows([row])
+        return row
 
     def claim(self, project_id: str, profile: ExecutionProfile) -> None:
         if PROJECT_ID.fullmatch(project_id) is None:
@@ -70,27 +100,21 @@ class RemoteRootRegistry:
         root = PurePosixPath(profile.remote_root)
         if root == PurePosixPath("/"):
             raise PreparationError("remote project root cannot be the server filesystem root")
+        row = self.registration(project_id,profile)
         with project_lock(self.state_root):
             current = self.bindings()
             for binding in current:
                 if binding["server_id"] != server_id:
                     continue
                 existing = PurePosixPath(binding["remote_root"])
-                if binding["project_id"] == project_id:
-                    if existing != root:
+                if binding["project_id"] == project_id and binding.get("branch_id") == self.branch_id:
+                    if existing != root or (self.branch_id and binding != row):
                         raise PreparationError("project already has a different remote root")
                     return
                 if root.is_relative_to(existing) or existing.is_relative_to(root):
                     raise PreparationError("remote root would overlap another project")
-            updated = [
-                *current,
-                {
-                    "project_id": project_id,
-                    "cluster_id": profile.cluster_id,
-                    "server_id": server_id,
-                    "remote_root": profile.remote_root,
-                },
-            ]
+            updated = [*current, row]
+            self.check_rows(updated)
             temporary = self.path.with_name(f".{self.path.name}.{uuid4().hex}.tmp")
             try:
                 temporary.write_text(
@@ -104,8 +128,11 @@ class RemoteRootRegistry:
 
     def require_claim(self, project_id: str, profile: ExecutionProfile) -> None:
         server_id = self._server_id(profile)
+        row = self.registration(project_id, profile)
         if not any(
-            item["server_id"] == server_id
+            item.get("branch_id") == self.branch_id
+            and (not self.branch_id or item == row)
+            and item["server_id"] == server_id
             and item["project_id"] == project_id
             and PurePosixPath(item["remote_root"]) == PurePosixPath(profile.remote_root)
             for item in self.bindings()
@@ -700,7 +727,7 @@ class DPDispatcherAdapter:
                 raise PreparationError(
                     "SSH preparation requires project identity and shared remote root registry"
                 )
-            if self._offline_preview:
+            if self._offline_preview or getattr(self.root_registry, "branch_id", None):
                 if PROJECT_ID.fullmatch(self.project_id) is None:
                     raise PreparationError("project identity is not a safe identifier")
                 self.root_registry.require_claim(self.project_id, self.profile)

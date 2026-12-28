@@ -12,7 +12,7 @@ from llm_materials.contracts.common import NonEmptyStr, Sha256Hex, StrictContrac
 from llm_materials.workflow.approval import content_hash
 from pydantic import AwareDatetime, Field, model_validator
 
-from ..mcp import atomic_json, read_json
+from ..mcp import atomic_json, read_json, scoped_path
 from .workflows import Artifact, Scope
 
 
@@ -90,11 +90,13 @@ class WorkflowEvidenceReader:
         list_scopes: Callable[[RSIScope], tuple[Scope, ...]],
         list_rounds: Callable[[Scope], tuple[dict, ...]],
         read_artifact: Callable[[Scope, Artifact], bytes],
+        discussion_pin: Callable[[RSIScope], object] | None = None,
     ):
         self.root = root.resolve()
         self.list_scopes = list_scopes
         self.list_rounds = list_rounds
         self.read_artifact = read_artifact
+        self.discussion_pin = discussion_pin
 
     def _path(self, scope: RSIScope) -> Path:
         path = (self.root / scope.project_id / "routing" / "rsi" /
@@ -121,16 +123,46 @@ class WorkflowEvidenceReader:
                 ref = "workflow-round:" + content_hash([item.model_dump(mode="json"), row["round_id"]])
                 if ref in visible:
                     raise ValueError("RSI_DUPLICATE_WORKFLOW_ROUND")
-                visible[ref] = (item, artifact, closed_at.astimezone(UTC))
+                snapshot_path = None
+                from .research_branches import branch_for_task
+                if branch_for_task(self.root/scope.project_id, item.task_ref) or row.get("delivery") or row.get("delivery_ref"):
+                    from . import branch_delivery
+                    project = self.root/scope.project_id
+                    receipt = branch_delivery.require_verified_delivery(
+                        project, row | item.model_dump(mode="json"), row["deliverable"])
+                    if not receipt:
+                        raise ValueError("RSI_INVALID_DELIVERY")
+                    snapshot_path = branch_delivery.snapshot_path(project, receipt)
+                visible[ref] = (item, artifact, closed_at.astimezone(UTC), snapshot_path)
+        if self.discussion_pin is not None:
+            from .branch_delivery import snapshot_path
+            from .branch_evidence import discussion_evidence
+            from .research_branches import project_dir, list_branches
+            pin = self.discussion_pin(scope)
+            if (pin.project_id != scope.project_id or pin.ownership_version != scope.ownership_version
+                    or project_dir(pin) != self.root/scope.project_id):
+                raise ValueError("RSI_WORKFLOW_SCOPE_MISMATCH")
+            for branch in list_branches(pin):
+                for item, row, receipt in discussion_evidence(pin, branch["branch_id"]):
+                    ref = "workflow-round:" + content_hash([item.model_dump(mode="json"), row["round_id"]])
+                    artifact = Artifact(ref=receipt["delivery_ref"], sha256=receipt["after_sha256"])
+                    when = datetime.fromisoformat(row["closed_at"])
+                    if when.utcoffset() is None:
+                        raise ValueError("RSI_NAIVE_TIMESTAMP")
+                    if ref in visible and visible[ref][1].sha256 != artifact.sha256:
+                        raise ValueError("RSI_DUPLICATE_WORKFLOW_ROUND")
+                    visible.setdefault(ref, (item, artifact, when.astimezone(UTC),
+                                             snapshot_path(project_dir(pin), receipt)))
         return visible
 
-    def _verified_bytes(self, item: Scope, artifact: Artifact) -> bytes:
-        data = self.read_artifact(item, artifact)
+    def _verified_bytes(self, item: Scope, artifact: Artifact, snapshot=None) -> bytes:
+        data = snapshot.read_bytes() if snapshot else self.read_artifact(item, artifact)
         if sha256(data).hexdigest() != artifact.sha256:
             raise ValueError("RSI_WORKFLOW_ARTIFACT_CHANGED")
         return data
 
-    def __call__(self, scope: RSIScope, after: int, window: ScanWindow, scheduled: bool) -> Snapshot:
+    def __call__(self, scope: RSIScope, after: int, window: ScanWindow, scheduled: bool,
+                 *, branch_id: str | None = None) -> Snapshot:
         # Include only closed records for this reader, even in a manual scan. A separate
         # source can supply versioned work-in-progress snapshots if the owner enables it.
         path = self._path(scope)
@@ -149,7 +181,7 @@ class WorkflowEvidenceReader:
                 entry = visible.get(ref)
                 if entry is None:
                     raise ValueError("RSI_WORKFLOW_EVIDENCE_UNAVAILABLE")
-                item, artifact, closed_at = entry
+                item, artifact, closed_at, snapshot = entry
                 if closed_at > window.through:
                     if scheduled:
                         break
@@ -157,7 +189,13 @@ class WorkflowEvidenceReader:
                 if (window.since is None or closed_at >= window.since) and (
                     not window.run_refs or ref in window.run_refs
                 ):
-                    self._verified_bytes(item, artifact)
+                    if branch_id is not None:
+                        from .research_branches import branch_for_task
+                        target = branch_for_task(self.root/scope.project_id, item.task_ref)
+                        if not target or target["ownership_version"] != scope.ownership_version or target["branch_id"] != branch_id:
+                            high_water = seq
+                            continue
+                    self._verified_bytes(item, artifact, snapshot)
                     evidence.append(RunEvidence(ref=ref, sha256=artifact.sha256, seq=seq, closed=True))
                 high_water = seq
             if new_refs:
@@ -172,7 +210,7 @@ class WorkflowEvidenceReader:
         refs = index["refs"]
         if evidence.seq > len(refs) or refs[evidence.seq - 1] != evidence.ref:
             raise ValueError("RSI_INVALID_WORKFLOW_WATERMARK")
-        return self._verified_bytes(entry[0], entry[1])
+        return self._verified_bytes(entry[0], entry[1], entry[3])
 
 
 class RSIService:
@@ -283,29 +321,48 @@ class RSIService:
                                     period_date=period_date)
         return self._run(scope, path, frozen)
 
+    def manual_branch(self, scope: RSIScope, branch_id: str, request_id: str, window: ScanWindow) -> dict:
+        """Branch requests share the verified workflow reader and project card queue only."""
+        from .research_branches import ID, _rows
+        self.authorize(scope)
+        root = scoped_path(self.root/scope.project_id, self.root)
+        if not ID.fullmatch(branch_id) or branch_id not in {
+            row["branch_id"] for row in _rows(root, scope.ownership_version)
+        }:
+            raise ValueError("RSI_BRANCH_UNAVAILABLE")
+        if not isinstance(self.read_snapshot, WorkflowEvidenceReader) or self.read_snapshot.root != self.root:
+            raise ValueError("RSI_BRANCH_READER_REQUIRED")
+        return self._manual(scope, request_id, window, branch_id)
+
     def manual(self, scope: RSIScope, request_id: str, window: ScanWindow) -> dict:
+        return self._manual(scope, request_id, window, None)
+
+    def _manual(self, scope, request_id, window, _branch):
         if not request_id:
             raise ValueError("RSI_REQUEST_ID_REQUIRED")
         if window.since and window.since > window.through:
             raise ValueError("RSI_WINDOW_ORDER")
         self.authorize(scope)
         path = self._path(scope)
+        if _branch is not None:
+            path = scoped_path(path.parent/"branches"/_branch/path.name, self.root)
         path.parent.mkdir(parents=True, exist_ok=True)
         with FileLock(str(path) + ".lock"):
             self.authorize(scope)
             state = self._state(path)
-            run_id = "manual:" + content_hash(request_id)
+            run_id = "manual:" + content_hash(request_id if _branch is None else [_branch, request_id])
             existing = state["runs"].get(run_id)
             if existing:
                 if existing["window"] != window.model_dump(mode="json"):
                     raise ValueError("RSI_REQUEST_REPLAY_CONFLICT")
                 return existing
-            frozen = self._register(scope, path, state, run_id, window, scheduled=False)
+            frozen = self._register(scope, path, state, run_id, window, scheduled=False, branch_id=_branch)
         return self._run(scope, path, frozen)
 
-    def _register(self, scope, path, state, run_id, window, *, scheduled, period_date=None):
+    def _register(self, scope, path, state, run_id, window, *, scheduled, period_date=None, branch_id=None):
         after = state["high_water"] if scheduled else 0
-        snapshot = self.read_snapshot(scope, after, window, scheduled)
+        snapshot = self.read_snapshot(scope, after, window, scheduled,
+                                      **({"branch_id": branch_id} if branch_id else {}))
         if (
             snapshot.high_water < after
             or any(row.seq <= after or scheduled and not row.closed for row in snapshot.evidence)
@@ -315,11 +372,41 @@ class RSIService:
         record = dict(id=run_id, state="running" if snapshot.evidence else "no_new_runs",
                       scheduled=scheduled, period_date=period_date, registration=len(state["runs"]) + 1, window=window.model_dump(mode="json"),
                       snapshot=snapshot.model_dump(mode="json"), candidates=[])
+        if branch_id:
+            record["branch_id"] = branch_id
         state["runs"][run_id] = record
         if scheduled and not snapshot.evidence:
             state["high_water"] = snapshot.high_water
         atomic_json(path, state)
         return record
+
+    @staticmethod
+    def _stage_cards(state, rows):
+        """Equivalent reports from separate branches must not create two review requests."""
+        from .card_review import stage_cards, restore_catalog
+        restore_catalog(state)
+        def fingerprint(row):
+            body = {k:row[k] for k in CalculationCardCandidate.model_fields
+                    if k != "evidence_refs" and k in row}
+            return content_hash([body, sorted({sha for _,sha in row["evidence_digests"]})])
+        known = {fingerprint(row):row for row in state["card_review"]["proposals"].values()
+                 if row.get("evidence_digests")}
+        results = []
+        for row in rows:
+            if row["type"] != "calculation_card":
+                results.append(row)
+                continue
+            identity = fingerprint(row)
+            if identity not in known:
+                known[identity], = stage_cards(state, [row])
+            original = known[identity]
+            if original["source_digest"] == row["candidate_id"]:
+                results.append(original)
+            else:
+                # Keep this run's own evidence set, never copy foreign refs into the branch.
+                results.append(dict(row, candidate_id=original["candidate_id"],
+                                    version=original["version"], reused=True))
+        return results
 
     def _run(self, scope: RSIScope, path: Path, record: dict) -> dict:
         if record["state"] != "running":
@@ -352,9 +439,17 @@ class RSIService:
             if failure:
                 saved.update(state="failed", reason=failure)
             else:
-                from .card_review import stage_cards
-                rows = stage_cards(state, unique.values()) if any(
-                    row["type"] == "calculation_card" for row in unique.values()) else list(unique.values())
+                rows = list(unique.values())
+                if any(row["type"] == "calculation_card" for row in rows):
+                    if not record.get("branch_id"):
+                        rows = self._stage_cards(state, rows)
+                    else:
+                        shared = self._path(scope)
+                        with FileLock(str(shared)+".lock"):
+                            self.authorize(scope)
+                            catalog = self._state(shared)
+                            rows = self._stage_cards(catalog, rows)
+                            atomic_json(shared, catalog)
                 saved.update(state="candidates_ready" if unique else "no_candidates",
                              candidates=rows)
                 if record["scheduled"]:

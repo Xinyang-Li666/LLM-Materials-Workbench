@@ -126,9 +126,11 @@ class WorkflowService:
             raise WorkflowError(f"project does not exist: {project_id}")
         return fold_events(events)
 
-    def submit_next_design(self, project_id, actor, expected_revision, draft):
-        """Open review for a locally supplied design after a completed execution."""
+    def submit_next_design(self, project_id, actor, expected_revision, draft, *, replaces=None, reopen_approved=None):
+        """Open a new review or explicitly supersede one pending design."""
         project = self.event_store.layout.project_dir(project_id)
+        if replaces is not None and reopen_approved is not None:
+            raise WorkflowError("choose one design revision source")
         digest = content_hash(draft)
         with FileLock(project / ".design-review.lock", timeout=10):
             events = self.event_store.read(project_id)
@@ -143,19 +145,48 @@ class WorkflowService:
                 and last.event_type is EventType.DESIGN_DRAFTED
                 and last.actor == actor
                 and last.payload.get("artifact_hash") == digest
+                and last.payload.get("replaces") == replaces
+                and last.payload.get("reopen_approved") == reopen_approved
             ):
                 version = last.payload["artifact_version"]
                 artifact = self.artifacts.read(project_id, kind, version)
                 if artifact is None or artifact.content_hash != digest:
                     raise WorkflowError("pending design artifact is unavailable")
             else:
-                if state.revision != expected_revision or state.phase is not WorkflowPhase.EXECUTION_COMPLETED:
+                if state.revision != expected_revision:
+                    raise WorkflowError("design review revision changed")
+                if replaces is not None:
+                    if state.phase is not WorkflowPhase.DESIGN_REVIEW or last.event_type is not EventType.DESIGN_DRAFTED:
+                        raise WorkflowError("revision requires a pending design")
+                    self._require_pending_artifact(project_id, kind, replaces["artifact_version"],
+                                                   replaces["artifact_hash"])
+                    if digest == replaces["artifact_hash"]:
+                        raise WorkflowError("pending design is unchanged")
+                elif reopen_approved is not None:
+                    if state.phase is not WorkflowPhase.DESIGN_APPROVED:
+                        raise WorkflowError("design is not at the approved design gate")
+                    prior = self.current_approval(project_id, ApprovalStage.DESIGN)
+                    if not prior or reopen_approved != dict(artifact_version=prior.artifact_version,
+                                                           artifact_hash=prior.artifact_hash):
+                        raise WorkflowError("approved design changed")
+                    old = self.artifacts.read(project_id, kind, prior.artifact_version)
+                    if not old or old.content_hash != prior.artifact_hash:
+                        raise WorkflowError("approved design unavailable")
+                    refs = draft["evidence_refs"]
+                    original = old.content["evidence_refs"]
+                    if (len(refs) <= len(original) or refs[:len(original)] != original
+                            or len(set(refs)) != len(refs)
+                            or dict(draft, evidence_refs=original) != old.content):
+                        raise WorkflowError("approved design re-review only allows appended evidence")
+                elif state.phase is not WorkflowPhase.EXECUTION_COMPLETED:
                     raise WorkflowError("next design requires the expected completed execution revision")
                 artifact = self.artifacts.write_next(project_id, kind, draft)
                 event = make_event(
                     project_id, state.revision + 1, EventType.DESIGN_DRAFTED, actor,
                     {"artifact_type": kind.value, "artifact_version": artifact.version,
-                     "artifact_hash": artifact.content_hash},
+                     "artifact_hash": artifact.content_hash,
+                     **({"replaces": replaces} if replaces is not None else {}),
+                     **({"reopen_approved": reopen_approved} if reopen_approved is not None else {})},
                     previous_hash=state.last_event_hash,
                 )
                 self.event_store.append(event, expected_revision=state.revision)
@@ -435,6 +466,11 @@ class WorkflowService:
     def _append_approval(self, approval: ApprovalRecord, event_type: EventType) -> WorkflowEvent:
         events = self.event_store.read(approval.project_id)
         current = events[-1]
+        # Compare with the tip used for the append CAS, even if the review changed
+        # after approve_design first validated the artifact.
+        if event_type is EventType.DESIGN_APPROVED and current.event_type is EventType.DESIGN_DRAFTED:
+            self._require_pending_artifact(approval.project_id, ResearchArtifactType.DESIGN,
+                                           approval.artifact_version, approval.artifact_hash)
         event = make_event(
             approval.project_id,
             current.revision + 1,

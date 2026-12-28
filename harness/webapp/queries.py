@@ -117,7 +117,21 @@ def bound_reader(session, pin, kind):
         binding.check_current(delegation.access.ownership.resolve(binding.selector()))
     except Rejection:
         raise Fault(401) from None
-    artifacts = WorkbenchArtifacts(root, config.get("artifacts", {}))
+    receipt = config.get("training_submission_receipt")
+    results_reader = None
+    if receipt is not None and "results" in session.grant.aids:
+        from .source_jobs import jobs
+
+        def results_reader():
+            try:
+                data = jobs(root, pin.project_id, lambda: 0, submission_receipt=receipt)
+            except (Fault, ValueError, KeyError, TypeError, OSError) as exc:
+                code = "CONTENT_CHANGED" if isinstance(exc, Fault) and exc.status == 409 else "RESOURCE_NOT_FOUND"
+                raise Rejection(code, "artifact:training-receipt", status="unavailable") from None
+            data["snapshot"].pop("checked_at")
+            return json.dumps(data, ensure_ascii=False, sort_keys=True).encode()
+
+    artifacts = WorkbenchArtifacts(root, config.get("artifacts", {}), results_reader=results_reader)
     pairs = frozenset(
         (f"mcp:workbench/{k}", row["version"])
         for k, row in artifacts.entries.items()
@@ -476,13 +490,28 @@ class Queries:
                 return True
             return current == previous
 
-    def prepare_project_file(self, session, pid, kind, selector):
+    def prepare_project_file(self, session, pid, kind, selector, document_branch=None):
         def resolve():
             return self.resolveSnapshot(session, pid, None, "documents")
 
         state = resolve()
-        root = documents.project_root(state.pin)
+        root = documents.document_root(state.pin)
         main, allowed = documents.access(state.pin, session.grant.legacy_documents)
+        history = documents.historical_documents(state.pin)
+        if kind == "documents" and selector in history:
+            root, allowed = documents.project_root(state.pin), history
+        def report_context(snapshot):
+            # External document roots cannot authorize project-relative branch paths.
+            if root != snapshot.pin.state_root.parent:
+                return [], None
+            branches = documents.registered_branches(snapshot.pin)
+            try:
+                active = document_branch(session, snapshot) if branches and document_branch else None
+            except (ValueError, RuntimeError, OSError):
+                raise Fault(409, "BINDING_CHANGED") from None
+            return branches, active
+
+        context = None
         catalog_key = (root, pid, state.pin.ownership_version, allowed)
         catalog = None
 
@@ -512,8 +541,13 @@ class Queries:
             visible = [index.by_id[selector].relative_to(root).as_posix().encode(), body]
         else:
             if selector is None:
-                data = documents.list_documents(root, main, allowed)
+                context = report_context(state)
+                data = documents.list_documents(root, main, allowed, *context)
+                if history:
+                    old = documents.list_documents(documents.project_root(state.pin), main, history)
+                    data["items"].extend(old["items"])
                 visible = [item["path"].encode() for item in data["items"]]
+                visible.extend(row["label"].encode() for row in data.get("reports", ()))
             else:
                 if allowed is not None and selector not in allowed:
                     raise Fault(404)
@@ -528,6 +562,7 @@ class Queries:
             fresh = resolve()
             if (
                 fresh.pin != state.pin
+                or (context is not None and report_context(fresh) != context)
                 or self.registry.resolve(pid, session.grant.ownership_version) != state.pin
             ):
                 raise Fault(409, "BINDING_CHANGED")

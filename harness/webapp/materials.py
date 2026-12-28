@@ -10,7 +10,7 @@ from harness.services.mcp import scoped_path
 
 from .contracts import Fault
 
-PROJECT = "perovskite-low-kappa-high-cte-20261012"
+PROJECT = "workbench-example-project"
 DIRECTORY = Path(__file__).resolve().parent / "testdata"
 DATASET = DIRECTORY / "perovskite-materials.json"
 

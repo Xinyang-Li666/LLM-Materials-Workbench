@@ -6,10 +6,11 @@ from pathlib import Path
 
 from llm_materials.config.models import CodexConfig
 from llm_materials.routing.codex_policy import CodexModelPolicy
-from llm_materials.routing.co_research_policy import CliBinding, CoResearchPolicy, V2_POOL
+from llm_materials.routing.co_research_policy import CliBinding, CoResearchPolicy, V2_MODELS, V2_POOL
+from llm_materials.routing.recommendations import explicit_extensions
 from llm_materials.workflow.approval import content_hash
 from harness.services.lead.cli_hosts import NativeIdentity
-from harness.services.lead.workflow_control import WorkflowAccess, WorkflowControl, project_model_preferences
+from harness.services.lead.workflow_control import WorkflowAccess, WorkflowControl, assignment_model_preferences
 from harness.services.lead.workflow_roles import WorkflowRoleCatalog
 from harness.services.lead.workflows import Scope, WorkflowStore
 from harness.services.mcp import scoped_path
@@ -43,7 +44,7 @@ class ActiveWorkflowControl:
         return self._controller(row).apply(session, state, row, *args)
 
 
-def build_controller(registry, pin, chat, hosts_path=None, *, execution=False):
+def build_controller(registry, pin, chat, hosts_path=None, *, execution=False, execution_seat=None):
     principal = local_principal()
     record = assignment(pin, chat.thread, task_ref=chat.run)
     if not record or chat.run != record["task_ref"]:
@@ -58,8 +59,9 @@ def build_controller(registry, pin, chat, hosts_path=None, *, execution=False):
 
     default_manifest = pin.state_root / "projects" / pin.project_id / "routing" / "assignments" / (scope.task_ref + ".hosts") / "manifest.json"
 
-    def catalog(executables=None):
+    def catalog(executables=None, selected=None):
         bindings = []
+        execution_cli = selected
         if hosts_path is not None or default_manifest.exists():
             manifest = Path(hosts_path).resolve(strict=True) if hosts_path else scoped_path(default_manifest, pin.state_root)
             digests = {}
@@ -70,6 +72,11 @@ def build_controller(registry, pin, chat, hosts_path=None, *, execution=False):
                 raise ValueError("WORKFLOW_HOST_CATALOG_SCOPE_MISMATCH")
             for item in data["hosts"]:
                 cli = CliBinding.model_validate(item["binding"])
+                # Retain every frozen route in the policy hash. Only the requested
+                # binding may contribute a verified executable to this dispatch.
+                bindings.append(cli)
+                if selected is not None and cli != selected:
+                    continue
                 receipt_path = scoped_path(manifest.parent / item["receipt"], manifest.parent)
                 if path_owner(receipt_path) != principal:
                     raise ValueError("WORKFLOW_HOST_RECEIPT_OWNER_MISMATCH")
@@ -103,24 +110,38 @@ def build_controller(registry, pin, chat, hosts_path=None, *, execution=False):
                     with binary.open("rb") as stream:
                         digests[binary] = file_digest(stream, "sha256").hexdigest()
                 digest = digests[binary]
-                if ((cli.model, cli.effort, cli.host_id, cli.host_identity_sha256, cli.executable_sha256, cli.verification_ref)
+                if ((cli.model, cli.effort, cli.host_id, cli.host_identity_sha256, cli.verification_ref)
                         != (receipt.actual_model, route_effort, receipt.actual_host_id,
-                            receipt.host_identity_sha256, digest, receipt.identity_source_ref)):
+                            receipt.host_identity_sha256, receipt.identity_source_ref)):
                     raise ValueError("WORKFLOW_HOST_RECEIPT_MISMATCH")
+                if digest != cli.executable_sha256:
+                    if selected is None or cli.channel != "claude":
+                        raise ValueError("WORKFLOW_HOST_RECEIPT_MISMATCH")
+                    # Verify the installed successor separately from the frozen probe.
+                    from .claude_client import approved_client
+                    execution_cli = approved_client(cli, binary, digest)
                 if executables is not None:
                     key = content_hash(cli.model_dump(mode="json"))
                     if key in executables:
                         raise ValueError("WORKFLOW_HOST_CATALOG_DUPLICATE")
                     executables[key] = binary
-                bindings.append(cli)
-        prefs = project_model_preferences(pin)
+        prefs = assignment_model_preferences(pin, scope.task_ref)
         approved = {seat: [cli for cli in bindings if (cli.channel, cli.model, cli.effort, cli.endpoint)
                     == (pref["channel"], pref["model"], pref["effort"], pref.get("endpoint"))]
                     for seat, pref in prefs.items()}
         routes = [cli for cli in bindings if any(cli in options for options in approved.values())]
-        policy = CoResearchPolicy(policy_version=2, research_pool=(*V2_POOL, "claude-opus-5-5"),
+        extensions = explicit_extensions(routes)
+        policy = CoResearchPolicy(policy_version=2, role_models={**V2_MODELS, **extensions},
+                                  research_pool=(*V2_POOL, "claude-opus-5-5", *extensions),
                                   cli_bindings=tuple(routes))
-        return WorkflowRoleCatalog(policy, CodexModelPolicy(CodexConfig()), {cli.host_id for cli in routes}, approved)
+        if selected is not None:
+            if selected not in approved.get(execution_seat, ()) or not executables:
+                raise ValueError("WORKFLOW_CLI_ROUTE_UNAVAILABLE")
+            approved = {execution_seat: [selected]}
+            routes = [selected]
+        catalog_view = WorkflowRoleCatalog(policy, CodexModelPolicy(CodexConfig()), {cli.host_id for cli in routes}, approved)
+        catalog_view.execution_cli = execution_cli
+        return catalog_view
 
     def denied(*args):
         raise ValueError("WORKFLOW_EXECUTOR_REQUIRED")
@@ -156,5 +177,11 @@ def build_controller(registry, pin, chat, hosts_path=None, *, execution=False):
     control = WorkflowControl(store, access, round_reader=snapshot, rsi_status=rsi_status)
     if execution:
         executables = {}
-        return control, catalog(executables), executables
+        selected = None
+        if execution_seat is not None:
+            current = store.current(scope)
+            if not current or execution_seat not in current["routes"]:
+                raise ValueError("WORKFLOW_CLI_ROUTE_UNAVAILABLE")
+            selected = CliBinding.model_validate(current["routes"][execution_seat]["cli"])
+        return control, catalog(executables, selected), executables
     return control

@@ -746,11 +746,15 @@ def assignment_data(session, row, view, params, catalogue):
         not runtime and not any(event["stage"] == "evidence" for event in handoffs)
     ):
         batches = (batches[0], ("intent-confirmation",), *batches[1:])
-    snapshot = content_hash([run, row["label"], handoffs, preferences, runtime, rsi, row.get("skip_review")])
+    if (row.get("discussion") or {}).get("peer3"):
+        batches = tuple((*group, "peer-3") if "peer-2" in group else group for group in batches)
+        preferences = {**preferences, "peer-3": row["discussion"]["peer3"]}
+    snapshot = content_hash([run, row.get("discussion"), row["label"], handoffs, preferences, runtime, rsi, row.get("skip_review")])
     stages = {
         "lead": ("项目负责人 · 主对话", "理解意图，确定本轮目标与范围"),
         "evidence": ("知识与工具 Agent", "查找项目证据，分发所需工具"),
         "peer-1": ("研究 Agent A", "独立提出方案与验证方法"),
+        "peer-3": ("研究 Agent C", "探索新成分并提出可证伪机制"),
         "peer-2": ("研究 Agent B", "独立提出方案与对照条件"),
         "synthesis": ("项目负责人 · 主对话", "汇总提案，说明分歧与取舍"),
         "intent-confirmation": ("意图确认", "等待意图确认"),
@@ -779,6 +783,8 @@ def assignment_data(session, row, view, params, catalogue):
             reason = {"reconciling": "已登记派工，等待或对账回执", "needs_evidence": "等待补证",
                       "rework": "等待返工", "stopped": "已中断，等待处理"}.get(phase)
             reason = event.get("reason") or reason
+            if not event and stage in row.get("discussion",{}).get("intents",{}):
+                phase,reason="reconciling","已登记派发意图，等待宿主回执"
             if stage == "rsi":
                 latest = rsi.get("latest_status")
                 phase = {"running": "reconciling", "candidates_ready": "accepted",
@@ -805,8 +811,10 @@ def assignment_data(session, row, view, params, catalogue):
                     phase = "waiting_human"
             if stage == "confirmation" and phase == "accepted" and event.get("mode") != "automatic":
                 activity = "已确认执行方案"
+            if event.get("mode")=="delegated":
+                activity="限时授权内代理决策 · 不含计算提交"
             kind = "gate" if stage in {"confirmation", "intent-confirmation"} else "step"
-            channel = "human" if kind == "gate" else "model"
+            channel = "human" if kind == "gate" and event.get("mode")!="delegated" else "model"
             configured = preferences.get(stage, {}).get("model")
             if stage in {"lead", "synthesis"}:
                 configured = "沿用主对话"
@@ -846,6 +854,8 @@ def assignment_data(session, row, view, params, catalogue):
 def projection(session, state, view, params, *, workflow_catalog=None, assignment_row=None):
     if view not in {"graph", "feed", "workflows"}:
         raise Fault(404)
+    params=dict(params)
+    rid=params.pop("round_id",None) if view!="workflows" else None
     if params.keys() - ({"run_id", "cursor"} if view == "feed" else {"run_id", "mode"}):
         raise Fault(400)
     if params.get("mode") not in {None, "design"}:
@@ -890,6 +900,16 @@ def projection(session, state, view, params, *, workflow_catalog=None, assignmen
             "workflows": [WORKFLOWS["research-loop"].model_dump(mode="json")],
         }
     active_catalogue = workflow_catalog(session, state, active) if is_assignment and workflow_catalog else {}
+    rounds=active.get("round_rows",[]) if is_assignment else []
+    ids=[item["round_id"] for item in rounds]
+    if rid and rid not in ids:
+        raise Fault(404)
+    if rounds:
+        rid=rid or ids[-1]
+        current=rounds[ids.index(rid)]
+        active=dict(active,handoffs=active["load_round"](rid),discussion=current,
+                    skip_review=current.get("skip_review",active.get("skip_review")))
+        active_catalogue=dict(active_catalogue,runtime=None)
     if view == "feed":
         if is_assignment:
             return assignment_data(session, active, view, params, active_catalogue)
@@ -906,6 +926,37 @@ def projection(session, state, view, params, *, workflow_catalog=None, assignmen
             coverage=cover() if rows else cover("unbound", "no_source"),
         )
     )
+    if rounds:
+        from .contracts import PRIVATE
+        text=current["evidence"].get("new","历史交接")
+        if PRIVATE.search(text):
+            text="详见负责人本地记录"
+        def describe(r):
+            batches=list(dict.fromkeys([*r["batches"],*r.get("linked_batches",[])]))
+            label={"open":"进行中","closed":"已结束","legacy":"历史"}[r["state"]]
+            if r.get("trial") and r["state"]=="open":
+                import time
+                if time.time() >= r["trial"]["deadline_epoch"]:
+                    label="限时授权已到期"
+            return r["round_id"]+" "+label+(" 关联批次 "+", ".join(batches) if batches else "")
+        info=" · ".join(describe(r) for r in rounds)
+        if current.get("delivery"):
+            from harness.services.lead.branch_delivery import delivery_status
+            from harness.services.lead.research_branches import project_dir
+            artifact = next((e["artifact"] for e in active["handoffs"]
+                             if e["stage"]=="acceptance" and e.get("artifact")), None)
+            label = "等待验收交稿"
+            if artifact:
+                try:
+                    receipt = delivery_status(project_dir(state.pin),current,artifact)
+                    label = {"candidate":"已交稿，待确认写入","reconciling":"写入待对账",
+                             "verified":"报告已更新","conflict":"版本冲突，待合并"}.get(receipt["status"], "核对中")
+                except (KeyError, ValueError, OSError):
+                    label = "报告交付需核对"
+            info+=" ｜ 分支 "+current["delivery"]["branch_id"]+" · "+label
+        if current["state"]!="legacy":
+            info+=" ｜ 共同证据 "+current["evidence_hash"][:12]+" "+text[:500]
+        data.update(round_ids=ids,selected_round=rid,discussion_info=info)
     selected = rows.get(run, {})
     return public(Graph, dict(data, runs=runs, roles=[role.value for role in Persona],
                               design_available=is_assignment or selected.get("layout") == "co_research",

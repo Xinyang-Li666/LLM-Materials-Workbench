@@ -22,8 +22,15 @@ export interface Metadata {
   id: string; digest: string; version: number; media_type: string; size_bytes: number; source_refs: Source[]
   image_map?: FigureRef[]
 }
-export interface DocumentEntry { doc_id?: string; path: string; mtime: string | number; too_large?: boolean }
-export interface DocumentList { items: DocumentEntry[]; default: string | null; truncated?: boolean }
+export interface DocumentEntry { group?: string; doc_id?: string; path: string; mtime: string | number; too_large?: boolean }
+export interface BranchReport {
+  doc_id: string | null; label: string; kind: 'main' | 'branch'; branch_id: string | null
+  availability: 'readable' | 'missing' | 'unbound'
+}
+export interface DocumentList {
+  items: DocumentEntry[]; default: string | null; truncated?: boolean
+  reports?: BranchReport[]; active_branch_id?: string | null; active_target_label?: string | null
+}
 export interface DocumentAsset { ref_id: string; path: string; size: number }
 export interface DocumentLink {
   id: string; kind: 'doc' | 'asset' | 'external' | 'blocked'; text: string
@@ -200,6 +207,14 @@ export class Reader {
     requireData(Array.isArray(list.items) && list.items.every(item => typeof item?.path === 'string' &&
       /\.md$/i.test(item.path) && !/[\\:\x00-\x1f]/.test(item.path) &&
       item.path.split('/').every(part => part && part !== '.' && part !== '..')))
+    if (list.reports !== undefined) {
+      const ids = new Set(list.items.map(item => item.doc_id))
+      requireData(Array.isArray(list.reports) && list.reports.every(r => r &&
+        typeof r.label === 'string' && (r.kind === 'main' ? r.branch_id === null :
+          r.kind === 'branch' && typeof r.branch_id === 'string') &&
+        (r.availability === 'readable' ? typeof r.doc_id === 'string' && ids.has(r.doc_id) :
+          ['missing','unbound'].includes(r.availability) && r.doc_id === null)))
+    }
     return list
   }
   async document(path: string) {

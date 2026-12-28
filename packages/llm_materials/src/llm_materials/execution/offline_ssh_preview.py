@@ -292,22 +292,12 @@ def read_offline_ssh_preview(
 
     _check_directory(root_registry.state_root)
     records = _read_json(root_registry.state_root / "remote-root-bindings.json")
-    expected_record = {
-        "project_id": project_id,
-        "cluster_id": profile.cluster_id,
-        "server_id": root_registry._server_id(profile),
-        "remote_root": profile.remote_root,
-    }
-    if (
-        not isinstance(records, list)
-        or any(
-            not isinstance(record, dict)
-            or record.keys() != expected_record.keys()
-            or not all(isinstance(value, str) for value in record.values())
-            for record in records
-        )
-        or records.count(expected_record) != 1
-    ):
+    expected_record = root_registry.registration(project_id, profile)
+    try:
+        root_registry.check_rows(records)
+    except PreparationError as exc:
+        raise PreparationError("offline preview exact remote root registration is invalid") from exc
+    if records.count(expected_record) != 1:
         raise PreparationError(
             "offline preview exact remote root registration is missing or changed"
         )

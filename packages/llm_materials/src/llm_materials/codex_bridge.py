@@ -52,6 +52,7 @@ class IntentKind(StrEnum):
     APPROVE_RESEARCH_AUTHORIZATION = "approve_research_authorization"
     REVOKE_RESEARCH_AUTHORIZATION = "revoke_research_authorization"
     BIND_SUBMISSION_SCOPE = "bind_submission_scope"
+    RESEARCH_AUTONOMY = "research_autonomy"
     RECORD_STAGE_COMPLETION = "record_stage_completion"
     PREPARE_ADDITIONAL_BATCH = "prepare_additional_batch"
     UPDATE_PROJECT_SLOT_LIMIT = "update_project_slot_limit"
@@ -91,7 +92,7 @@ class UserIntent(StrictContract):
     @classmethod
     def preserve_frozen_package(cls, value, handler, info: ValidationInfo):
         # The package digest covers literal script text, including trailing newlines.
-        if info.data.get("kind") is IntentKind.PREPARE_ADDITIONAL_BATCH:
+        if info.data.get("kind") in (IntentKind.PREPARE_ADDITIONAL_BATCH, IntentKind.RESEARCH_AUTONOMY):
             return _EXACT_JSON_OBJECT.validate_python(value)
         return handler(value)
 
@@ -258,6 +259,12 @@ class WorkflowCodexBackend:
             values = intent.payload.get("items")
             if not isinstance(values, list):
                 raise ValueError("approval bundle requires items")
+            if "rolling_parent" in intent.payload:
+                from .workflow.rolling_trial import delegate
+
+                return {"approvals": delegate(
+                    self._workflow, intent.project_id, intent.payload["rolling_parent"], values
+                )}
             return {
                 "approvals": self._workflow.approve_bundle(
                     intent.project_id,
@@ -271,7 +278,8 @@ class WorkflowCodexBackend:
         approval = intent.approval
         assert approval is not None
         if approval.stage is ApprovalStage.DESIGN:
-            _require_first_version(approval.artifact_version)
+            if approval.artifact_version > 1:
+                self._require_review(intent.project_id, "design", approval)
             return self._workflow.approve_design(
                 intent.project_id,
                 approval.artifact_hash,
@@ -279,7 +287,8 @@ class WorkflowCodexBackend:
                 artifact_version=approval.artifact_version,
             )
         if approval.stage is ApprovalStage.PLAN:
-            _require_first_version(approval.artifact_version)
+            if approval.artifact_version > 1:
+                self._require_review(intent.project_id, "plan", approval)
             return self._workflow.approve_plan(
                 intent.project_id,
                 approval.artifact_hash,
@@ -303,9 +312,16 @@ class WorkflowCodexBackend:
         raise RuntimeError("action approval requires a loaded action contract")
 
 
-def _require_first_version(version: int) -> None:
-    if version != 1:
-        raise ValueError("the current persistent workflow supports design/plan version 1")
+    def _require_review(self, project_id, kind, approval):
+        # Preserve legacy v1 entry points. Higher versions require a real review
+        # or the exact already-recorded approval for an idempotent replay.
+        if self._workflow.status(project_id).phase.value == kind + "_review":
+            return
+        prior = self._workflow.current_approval(project_id, approval.stage)
+        if not prior or (prior.artifact_version, prior.artifact_hash) != (
+            approval.artifact_version, approval.artifact_hash
+        ):
+            raise ValueError("approval requires the current pending review")
 
 
 _SECRET_KEY = re.compile(

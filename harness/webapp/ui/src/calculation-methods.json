@@ -1,0 +1,114 @@
+[
+  {
+    "name": "Green–Kubo 热导率",
+    "software": "LAMMPS",
+    "purpose": "由平衡热流的自相关积分计算热导率。",
+    "status": "已有方法卡",
+    "reuse": "按方法名称检索，核对输入、单位及适用条件后复用。",
+    "evidence": "docs/operations/computation-methods.md"
+  },
+  {
+    "name": "Green–Kubo 剪切黏度",
+    "software": "LAMMPS",
+    "purpose": "由剪切应力的自相关积分计算剪切黏度。",
+    "status": "已有方法卡",
+    "reuse": "按方法名称检索，核对输入、单位及适用条件后复用。",
+    "evidence": "docs/operations/computation-methods.md"
+  },
+  {
+    "name": "MSD 自扩散系数",
+    "software": "LAMMPS；Python / NumPy 后处理",
+    "purpose": "拟合指定原子组的均方位移随时间的斜率，得到自扩散系数。",
+    "status": "已有方法卡",
+    "reuse": "按方法名称检索，核对输入、单位及适用条件后复用。",
+    "evidence": "docs/operations/computation-methods.md"
+  },
+  {
+    "name": "有限应变弹性常数",
+    "software": "LAMMPS / DeepMD 势",
+    "purpose": "对晶胞施加小应变，从应力响应求弹性常数。",
+    "status": "已有方法卡",
+    "reuse": "按方法名称检索，核对输入、单位及适用条件后复用。",
+    "evidence": "docs/operations/computation-methods.md"
+  },
+  {
+    "name": "线热膨胀系数",
+    "software": "Python / NumPy / pandas",
+    "purpose": "从多个温度下的晶胞长度估算指定温区的线热膨胀系数。",
+    "status": "历史方法待审",
+    "reuse": "按方法名称检索，核对输入、单位及适用条件后复用。",
+    "evidence": "docs/operations/computation-methods.md"
+  },
+  {
+    "name": "局域应力与晶格畸变",
+    "software": "LLMMC Python 分析器",
+    "purpose": "对齐母相与缺陷结构，比较原子邻域的应力和晶格畸变。",
+    "status": "已有技术指导",
+    "reuse": "按方法名称检索，核对输入、单位及适用条件后复用。",
+    "evidence": "docs/operations/computation-methods.md"
+  },
+  {
+    "name": "DeepMD 主动学习",
+    "software": "DeePMD-kit",
+    "purpose": "训练势模型，按模型分歧挑选需要补充标注的构型。",
+    "status": "已有技术指导",
+    "reuse": "按方法名称检索，核对输入、单位及适用条件后复用。",
+    "evidence": "docs/operations/computation-methods.md"
+  },
+  {
+    "name": "熔点曲线拟合",
+    "software": "Python / SciPy",
+    "purpose": "拟合温度扫描中的物性转变曲线，估计熔点及其对拟合温区的敏感性。",
+    "status": "历史方法待审",
+    "reuse": "按方法名称检索，核对输入、单位及适用条件后复用。",
+    "evidence": "docs/operations/computation-methods.md"
+  },
+  {
+    "name": "双向热力学积分估计熔点",
+    "software": "calphy / LAMMPS",
+    "purpose": "比较固液自由能，结合双向积分评估熔点及迟滞。",
+    "status": "历史方法待审",
+    "reuse": "按方法名称检索，核对输入、单位及适用条件后复用。",
+    "evidence": "docs/operations/computation-methods.md"
+  },
+  {
+    "name": "氧化轨迹碳链及产气追踪",
+    "software": "Python / NumPy / SciPy",
+    "purpose": "跟踪氧化轨迹中碳链的演化及后续产气事件。",
+    "status": "历史方法待审",
+    "reuse": "按方法名称检索，核对输入、单位及适用条件后复用。",
+    "evidence": "docs/operations/computation-methods.md"
+  },
+  {
+    "name": "开放数据氧化热力学计算",
+    "software": "Python / pycalphad",
+    "purpose": "根据反应物、产物和公开热力学数据比较氧化反应倾向。",
+    "status": "历史方法待审",
+    "reuse": "按方法名称检索，核对输入、单位及适用条件后复用。",
+    "evidence": "docs/operations/computation-methods.md"
+  },
+  {
+    "name": "Al–Cu 时效硬度建模",
+    "software": "Python / scikit-learn（拟合脚本）",
+    "purpose": "用合金成分和时效条件估计硬度，按配方分组检验预测误差。",
+    "status": "同源可行性示例",
+    "reuse": "按方法名称检索，核对输入、单位及适用条件后复用。",
+    "evidence": "docs/operations/computation-methods.md"
+  },
+  {
+    "name": "氧乙炔线烧蚀率预测",
+    "software": "训练软件待核实",
+    "purpose": "从陶瓷组成和烧蚀试验条件预测线烧蚀率。",
+    "status": "训练待核实",
+    "reuse": "按方法名称检索，核对输入、单位及适用条件后复用。",
+    "evidence": "docs/operations/computation-methods.md"
+  },
+  {
+    "name": "多相共存：两相熔点与三相共晶",
+    "software": "Python / LAMMPS",
+    "purpose": "计算固液两相的体积指标，核对两固一液的三相共存方案。",
+    "status": "离线准备 · 三相待实测",
+    "reuse": "按方法名称检索，核对输入、单位及适用条件后复用。",
+    "evidence": "docs/operations/computation-methods.md"
+  }
+]

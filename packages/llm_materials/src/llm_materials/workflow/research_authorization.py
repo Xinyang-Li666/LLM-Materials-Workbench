@@ -31,6 +31,7 @@ from llm_materials.execution.strategy import ExecutionStrategyRequest
 from .approval import ApprovalError, content_hash
 from .artifacts import CheckReceipt, ResearchArtifact, ResearchArtifactType
 from .events import EventType, make_event
+from .rolling_trial import RollingPolicy
 from .service import WorkflowService
 from .states import WorkflowPhase
 
@@ -103,7 +104,40 @@ class ResearchStageRule(StrictContract):
         return self
 
 
+class TrialWindow(StrictContract):
+    rolling: RollingPolicy | None = Field(default=None, exclude_if=lambda v: v is None)
+    trial_id: NonEmptyStr
+    duration_seconds: int = Field(ge=1, strict=True)
+    task_limit: int = Field(ge=1, strict=True)
+    slot_limit: int = Field(ge=1, strict=True)
+
+
+def execution_epoch(adapter) -> int:
+    """Use the bound machine clock. Never silently substitute client time for SSH."""
+    import time
+
+    if adapter.profile.context_type == ContextType.LOCAL:
+        return int(time.time())
+    if adapter.profile.context_type is not ContextType.SSH:
+        raise ApprovalError("unsupported trial clock")
+    from dpdispatcher.contexts.ssh_context import SSHSession
+
+    session = SSHSession(**adapter._machine_dict()["remote_profile"])
+    try:
+        session.ensure_alive()
+        _, stdout, _ = session.exec_command("date -u +%s")
+        stdout.channel.settimeout(12)
+        value = stdout.read(32).strip()
+        if stdout.channel.recv_exit_status() or not value.isdigit() or len(value) != 10:
+            raise ApprovalError("invalid SSH trial clock")
+        return int(value)
+    finally:
+        session.close()
+
+
 class ResearchAuthorization(StrictContract):
+    trial_window: TrialWindow | None = Field(default=None, exclude_if=lambda v: v is None)
+
     project_id: NonEmptyStr
     design_version: Annotated[int, Field(ge=1)]
     design_hash: Sha256Hex
@@ -119,6 +153,17 @@ class ResearchAuthorization(StrictContract):
 
     @model_validator(mode="after")
     def validate_scope(self) -> ResearchAuthorization:
+        if self.trial_window:
+            if self.max_tasks > self.trial_window.task_limit:
+                raise ValueError("scope exceeds trial task limit")
+            for stage in self.stages:
+                strategy = stage.execution_strategy
+                if (
+                    strategy.mode != "sliding_window"
+                    or not strategy.max_unfinished
+                    or strategy.max_unfinished > self.trial_window.slot_limit
+                ):
+                    raise ValueError("timed trial requires a bounded sliding window")
         root = PurePosixPath(self.remote_root)
         if (
             not root.is_absolute()
@@ -249,7 +294,8 @@ class ResearchAuthorizationService:
             )
 
     def decide(
-        self, project_id: str, version: int, digest: str, actor: str, *, revoke: bool = False
+        self, project_id: str, version: int, digest: str, actor: str, *, revoke: bool = False,
+        rolling_parent: str | None = None, hto_confirmation: str | None = None,
     ) -> ResearchArtifact:
         with self._lock(project_id):
             artifact = self.artifacts.read(
@@ -269,6 +315,37 @@ class ResearchAuthorizationService:
                 "status": "revoked" if revoke else "approved",
             }
             prior = self._all(project_id, ResearchArtifactType.RESEARCH_AUTHORIZATION_DECISION)
+            trial = getattr(scope, "trial_window", None)
+            if hto_confirmation is not None and (not rolling_parent or revoke):
+                raise ApprovalError("HTO requires a new rolling child")
+            if rolling_parent is not None and (revoke or not getattr(trial, "rolling", None)):
+                raise ApprovalError("rolling delegation requires a rolling window")
+            if getattr(trial, "rolling", None) and not revoke:
+                from .rolling_trial import decision as rolling_decision
+
+                if prior and prior[-1].content.get("scope_hash") == digest and (
+                    prior[-1].content.get("status") == "approved"
+                ):
+                    return prior[-1]
+                decision["actor"] = rolling_decision(self, scope, rolling_parent, actor, record=decision, confirmation=hto_confirmation)
+                if rolling_parent:
+                    decision["parent_scope_hash"] = rolling_parent
+            if trial and not revoke:
+                original = next(
+                    (d.content for d in prior if d.content.get("trial_id") == trial.trial_id), None
+                )
+                if original is None:
+                    start = execution_epoch(self.execution_context(project_id).adapter)
+                else:
+                    if original["trial_policy_hash"] != content_hash(trial.model_dump(mode="json")):
+                        raise ApprovalError("trial limits cannot change across scopes")
+                    start = _positive_integer(original["activated_epoch"])
+                decision.update(
+                    trial_id=trial.trial_id,
+                    activated_epoch=start,
+                    deadline_epoch=start + trial.duration_seconds,
+                    trial_policy_hash=content_hash(trial.model_dump(mode="json")),
+                )
             approval = self.workflow._approval_lineage(project_id).get(ApprovalStage.SUBMISSION)
             recorded = (
                 prior[-1]
@@ -523,6 +600,158 @@ class ResearchAuthorizationService:
             if item.content["scope_hash"] == scope_hash
         ]
 
+    def check_trial(self, project_id, artifact, scope, adapter, *, reserve=0):
+        trial = getattr(scope, "trial_window", None)
+        if not trial:
+            return
+        decisions = self._all(project_id, ResearchArtifactType.RESEARCH_AUTHORIZATION_DECISION)
+        record = decisions[-1].content
+        if (
+            record.get("scope_hash") != artifact.content_hash
+            or record.get("status") != "approved"
+            or record.get("trial_policy_hash") != content_hash(trial.model_dump(mode="json"))
+        ):
+            raise ApprovalError("trial scope no longer active")
+        first = next(d.content for d in decisions if d.content.get("trial_id") == trial.trial_id)
+        start = _positive_integer(first["activated_epoch"])
+        deadline = start + trial.duration_seconds
+        if record.get("activated_epoch") != start or record.get("deadline_epoch") != deadline:
+            raise ApprovalError("trial clock mismatch")
+        hashes = {
+            d.content["scope_hash"]
+            for d in decisions
+            if d.content.get("trial_id") == trial.trial_id
+        }
+        used = sum(
+            _positive_integer(u.content["task_count"])
+            for u in self._all(project_id, ResearchArtifactType.RESEARCH_AUTHORIZATION_USAGE)
+            if u.content["scope_hash"] in hashes
+        )
+        # Explicitly approved child batches have independent exact decisions.
+        # Charge them once, including later revocations, to the parent's trial.
+        parents = {
+            u.content["manifest_hash"]
+            for u in self._all(project_id, ResearchArtifactType.RESEARCH_AUTHORIZATION_USAGE)
+            if u.content["scope_hash"] in hashes
+        }
+        charged = set(parents)
+        for row in self._all(project_id, ResearchArtifactType.BATCH_DECISION):
+            decision = row.content
+            if decision["state"] != "approved" or decision["manifest_hash"] in charged:
+                continue
+            child = self.artifacts.read(
+                project_id, ResearchArtifactType.SUBMISSION, decision["manifest_version"]
+            )
+            if child is None or child.content_hash != decision["manifest_hash"]:
+                raise ApprovalError("additional trial manifest missing or changed")
+            if child.content.get("additional_batch", {}).get("parent_manifest_hash") in parents:
+                used += _positive_integer(len(child.content["tasks"]))
+                charged.add(child.content_hash)
+        if getattr(trial, "rolling", None):
+            from .rolling_trial import history, quota, verify_binding, verify_chain
+
+            verify_chain(decisions, trial)
+
+            verify_binding(self, project_id, trial.rolling)
+
+            _, reservations = history(self, project_id, trial)
+            used += sum(u["task_count"] for u in reservations if u.get("fill"))
+            if charged != parents:
+                raise ApprovalError("rolling trial prohibits additional child batches")
+            quota(self, project_id, trial, reservations)
+        if used + reserve > trial.task_limit:
+            raise ApprovalError("cumulative trial task limit exceeded")
+        try:
+            now = execution_epoch(adapter)
+        except Exception as exc:
+            raise ApprovalError("trial clock unavailable") from exc
+        if not start <= now < deadline:
+            raise ApprovalError("trial inactive or expired; reconcile only")
+
+    def trial_submission_check(self, project_id, approval, manifest, context):
+        parent_hash = manifest.content.get("additional_batch", {}).get("parent_manifest_hash")
+        prefix = "research-authorization:"
+        if approval.actor.startswith(prefix):
+            digest = approval.actor[len(prefix) :]
+        else:
+            # Re-approving an already reserved manifest must not erase its deadline.
+            reserved = {
+                row.content["scope_hash"]
+                for row in self._all(project_id, ResearchArtifactType.RESEARCH_AUTHORIZATION_USAGE)
+                if ((row.content["manifest_hash"] == manifest.content_hash
+                 and row.content["manifest_version"] == manifest.version)
+                or (parent_hash is not None and row.content["manifest_hash"] == parent_hash))
+            }
+            timed = {
+                row.content["scope_hash"]
+                for row in self._all(
+                    project_id, ResearchArtifactType.RESEARCH_AUTHORIZATION_DECISION
+                )
+                if row.content.get("trial_id")
+            }
+            matches = timed & reserved
+            if not matches:
+                return None
+            if len(matches) != 1:
+                raise ApprovalError("ambiguous trial reservation")
+            digest = matches.pop()
+        bound = next(
+            (
+                a
+                for a in self._all(project_id, ResearchArtifactType.RESEARCH_AUTHORIZATION)
+                if a.content_hash == digest
+            ),
+            None,
+        )
+        if bound is None:
+            raise ApprovalError("derived scope not found")
+        if not bound.content.get("trial_window"):
+            return None
+        scope = ResearchAuthorization.model_validate(bound.content)
+        trial = scope.trial_window
+        assert trial is not None
+
+        def check():
+            self._lineage(scope)
+            if not any(
+                (row.content["manifest_hash"] == manifest.content_hash
+                 and row.content["manifest_version"] == manifest.version)
+                or (parent_hash is not None and row.content["manifest_hash"] == parent_hash)
+                for row in self._usages(project_id, digest)
+            ):
+                raise ApprovalError("trial submission lacks a matching reservation")
+            if parent_hash is not None:
+                from .additional_batches import decisions
+
+                decision = decisions(self.workflow, project_id).get(manifest.content_hash)
+                if trial.rolling:
+                    if trial.rolling.autonomy:
+                        from .autonomous import guard
+                    else:
+                        from .gk_fill import guard
+                    guard(self,project_id,digest,manifest,context)
+                if (
+                    getattr(approval, "artifact_hash", None) != parent_hash
+                    or not decision
+                    or decision["state"] != "approved"
+                    or decision["manifest_version"] != manifest.version
+                    or (not getattr(trial.rolling,"autonomy",None) and manifest.content["additional_batch"]["project_max_unfinished"] > trial.slot_limit)
+                    or manifest.content["execution_strategy"]["mode"] != "sliding_window"
+                ):
+                    raise ApprovalError("additional trial batch requires exact approval and limits")
+            if getattr(trial.rolling,"autonomy",None):
+                from .autonomous import check_runtime
+                check_runtime(self,project_id,digest,context)
+            if context.ledger.occupied_slots(project_id) >= trial.slot_limit:
+                return False
+            self.check_trial(project_id, bound, scope, context.adapter)
+            return True
+
+        check.slot_limit = trial.slot_limit
+        check.autonomy = getattr(trial.rolling,"autonomy",None)
+        check.parent = digest
+        return check
+
     def authorize_pending(self, project_id: str) -> object | None:
         with self._lock(project_id):
             active = self.active(project_id)
@@ -557,6 +786,14 @@ class ResearchAuthorizationService:
             previous = next(
                 (item for item in usages if item.content["stage_id"] == stage.stage_id), None
             )
+            if getattr(scope, "trial_window", None):
+                self.check_trial(
+                    project_id,
+                    scope_artifact,
+                    scope,
+                    self.execution_context(project_id).adapter,
+                    reserve=0 if previous else len(evidence.input_hashes),
+                )
             if previous is not None and previous.content["manifest_hash"] != evidence.manifest_hash:
                 raise ApprovalError(
                     "stage already consumed; retries or replacement batches need approval"
@@ -625,6 +862,15 @@ class ResearchAuthorizationService:
                     spent = sum(_cost_mapping(item.content["cost"])[key] for item in usages)
                     if not math.isfinite(cost[key]) or spent + cost[key] > maximum:
                         raise ApprovalError(f"research resource budget exceeded: {key}")
+                trial = getattr(scope, "trial_window", None)
+                if getattr(trial, "rolling", None):
+                    from .rolling_trial import history, quota
+
+                    _, reservations = history(self, project_id, trial)
+                    quota(self, project_id, trial, reservations, [{
+                        "task_count": count, "manifest_hash": evidence.manifest_hash,
+                        "recipe": stage.bindings["recipe_hash"], "cost": cost,
+                    }])
                 # Reserve before granting; a crash can only resume this exact manifest.
                 self.artifacts.write_next(
                     project_id,
@@ -649,6 +895,12 @@ class ResearchAuthorizationService:
                 f"research-authorization:{scope_artifact.content_hash}",
             )
 
+    def completion_usages(self, project_id, scope_hash):
+        from .gk_fill import usages
+        from .autonomous import reservations
+        return ([row.content for row in self._usages(project_id,scope_hash)] +
+                usages(self,project_id,scope_hash) + reservations(self,project_id,{scope_hash}))
+
     def record_completion(
         self, project_id: str, manifest_hash: str, outputs: dict[str, str], check_id: str
     ) -> ResearchArtifact:
@@ -661,15 +913,22 @@ class ResearchAuthorizationService:
             usage = next(
                 (
                     item
-                    for item in self._usages(project_id, artifact.content_hash)
-                    if item.content["manifest_hash"] == manifest_hash
+                    for item in self.completion_usages(project_id, artifact.content_hash)
+                    if item["manifest_hash"] == manifest_hash
                 ),
                 None,
             )
-            if usage is None or not outputs:
+            context = self.execution_context(project_id)
+            ids=set(usage["input_hashes"]) if usage else set()
+            if usage and getattr(getattr(getattr(scope,"trial_window",None),"rolling",None),"autonomy",None):
+                from .autonomous import effective_tasks
+                ids=effective_tasks(self,project_id,artifact.content_hash,usage,context)
+            if (usage is None or not outputs
+                or (ids != set(usage["input_hashes"]) and not set(outputs)<=ids)
+                or (usage.get("fill") and set(outputs)!=ids)) :
                 raise ApprovalError("completion must refer to an authorized stage and real outputs")
             stage = next(
-                item for item in scope.stages if item.stage_id == usage.content["stage_id"]
+                item for item in scope.stages if item.stage_id == usage["stage_id"]
             )
             receipt = self._check(project_id, check_id)
             if (
@@ -680,8 +939,7 @@ class ResearchAuthorizationService:
                 or receipt.dependency_hashes.get("outputs") != content_hash(outputs)
             ):
                 raise ApprovalError("completion receipt is not bound to this stage and its outputs")
-            context = self.execution_context(project_id)
-            for task_id in _hash_mapping(usage.content["input_hashes"]):
+            for task_id in ids:
                 attempts = context.ledger.attempts_for_task(task_id)
                 if not attempts or any(
                     item.normalized_state is not NormalizedExecutionState.FINISHED

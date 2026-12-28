@@ -23,7 +23,7 @@ from .mcp.workbench_read import SOURCES
 _LEGACY_FILE = (
     Path(__file__).resolve().parents[1] / "dsh-workbench-first-release/s3-formal-read-binding.json"
 )
-_S3_PROJECT = "perovskite-low-kappa-high-cte-20261012"
+_S3_PROJECT = "workbench-example-project"
 
 
 def _positive(value):

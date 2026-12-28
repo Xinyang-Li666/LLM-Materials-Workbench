@@ -241,6 +241,8 @@ def normalize_result(
             )
         elif details.startswith("Unknown record IDs:") or native_code == "record_unknown":
             issues.append({"code": "INVALID_PARAMETER", "pointer": "/payload/record_ids"})
+        elif native_code == "source_changed" or error_code == "wiki_window_mismatch":
+            issues.append({"code": "SOURCE_CHANGED", "pointer": "/payload/expected_sha256"})
         elif native_code == "source_unknown":
             issues.append({"code": "INVALID_PARAMETER", "pointer": "/payload/source_id"})
         elif native_code in ("invalid_selector", "selector_required"):
@@ -381,6 +383,8 @@ class SciCrucibleClient:
                     "--where",
                     json.dumps(p.where, ensure_ascii=False),
                 ]
+                if p.line is not None:
+                    args += ["--line", str(p.line), "--expected-sha256", p.expected_sha256]
                 for rid in p.record_ids:
                     args += ["--record-id", rid]
                 if p.columns:
@@ -595,6 +599,26 @@ class SciCrucibleClient:
         else:
             args = ["capabilities"]
         status, payload, error = self._invoke(root, script, args)
+        if (
+            request.action == "expand"
+            and p.line is None
+            and status == "ok"
+            and payload.get("catalog_refreshed") is True
+            and "content" in payload
+        ):
+            # Legacy Wiki reads have no caller digest. Do not adopt a replacement page.
+            return result("failed", {"error": {"code": "source_changed"}}, {"code": "source_changed"})
+        if request.action == "expand" and p.line is not None and status == "ok":
+            # Older adapters can silently ignore options. Never return an unbound window.
+            first, last = payload.get("start_line"), payload.get("end_line")
+            if (
+                payload.get("source_id") != p.source_id
+                or payload.get("fingerprint") != p.expected_sha256
+                or type(first) is not int or type(last) is not int
+                or not 1 <= first <= p.line <= last
+                or not isinstance(payload.get("content"), str)
+            ):
+                return result("failed", error={"code": "wiki_window_mismatch"})
         if request.action.endswith("_calculation"):
             payload = {
                 **payload,
@@ -662,6 +686,11 @@ class SciCrucibleClient:
                 timeout=self.timeout,
                 env=_environment(),
             )
+            if (
+                script == "evidence_query.py" and "--expected-sha256" in args
+                and completed.returncode == 2 and "unrecognized arguments" in (completed.stderr or "")
+            ):
+                return "unavailable", {}, {"code": "wiki_window_unsupported"}
             try:
                 payload = json.loads(
                     completed.stdout or (completed.stderr if completed.returncode else "")
@@ -719,7 +748,7 @@ def inspect_scicrucible(binding: SciCrucibleBinding) -> CapabilitySnapshot:
     paths = [
         root / "scripts" / name
         for name in ("material_dataset.py", "evidence_query.py", "research_materials.py")
-    ] + [binding.python, *skills]
+    ] + [root / "scripts/literature_claims.py", binding.python, *skills]
     fingerprint = (
         str(root),
         str(binding.python),
@@ -787,6 +816,16 @@ def inspect_scicrucible(binding: SciCrucibleBinding) -> CapabilitySnapshot:
                 for action in ("probe", "expand"):
                     if action in help_result.stdout:
                         capabilities[action] = "available"
+                if capabilities["expand"] == "available":
+                    options = subprocess.run(
+                        [str(binding.python), "-B", str(evidence), "expand", "--help"],
+                        cwd=root, shell=False, capture_output=True, text=True,
+                        encoding="utf-8", timeout=10, env=_environment(),
+                    )
+                    if options.returncode == 0 and all(
+                        flag in options.stdout for flag in ("--line", "--expected-sha256")
+                    ):
+                        capabilities["wiki_window"] = "available"
         except (OSError, subprocess.TimeoutExpired):
             pass
     cli_supported = any(v == "available" for v in capabilities.values())

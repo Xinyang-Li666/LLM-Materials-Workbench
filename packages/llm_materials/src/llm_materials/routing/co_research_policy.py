@@ -25,6 +25,11 @@ V2_MODELS = {
 }
 V1_POOL = ("gpt-6.1-sol", "gpt-6-astra", "gpt-6-sol")
 V2_POOL = (*V1_POOL, "gpt-6.2-astra", "gpt-6.2-sol")
+# Explicit opt-ins preserve the defaults and hashes of existing v2 policies.
+V2_SUPPORTED_MODELS = {**V2_MODELS, "gpt-6.3-astra": ("high",)}
+
+
+V2_EXPLICIT_EFFORTS = {**V2_SUPPORTED_MODELS, "gpt-6.3-astra": ("medium", "high")}
 
 
 class CliBinding(StrictContract):
@@ -138,7 +143,7 @@ class CoResearchPolicy(StrictContract):
         if self.policy_version == 2:
             if not set(self.role_models) <= _ALLOWED_MODELS or any(
                 not efforts
-                or not set(efforts) <= set(V2_MODELS.get(model, ("low", "medium", "high")))
+                or not set(efforts) <= set(V2_EXPLICIT_EFFORTS.get(model, ("low", "medium", "high")))
                 for model, efforts in self.role_models.items()
             ):
                 raise ValueError("invalid version 2 models or efforts")

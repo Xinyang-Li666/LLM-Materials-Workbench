@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import copy
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -93,6 +94,24 @@ class ApprovedExecutionRuntime:
             ledger_complete = False
         results = []
         pending = not ledger_complete
+        from .gk_fill import grant
+        fill = grant(self.workflow,project)
+        filling = fill and fill["scope"]["manifest"] == parent.content_hash
+        suspended = False
+        if filling:
+            expected = [x["manifest_hash"] for x in fill["children"]]
+            suspended = (expected != [m.content_hash for m in children] or
+                         any(states.get(key,{}).get("state")!="approved" for key in expected))
+            if ledger_complete:
+                suspended |= any(context.ledger.get_attempt(ref["attempt_id"]).normalized_state.value
+                                 in {"SUBMISSION_UNCERTAIN","NEEDS_ATTENTION","FAILED","TERMINATED"}
+                                 for m in manifests for ref in m.content["attempts"])
+            limit = min(limit,15)
+        from .autonomous import approvals
+        delegated=approvals(self.workflow,project)
+        auto=any(m.content_hash in delegated for m in children)
+        if auto:
+            suspended |= any(states.get(m.content_hash,{}).get("state")!="approved" for m in children)
         for manifest in manifests:
             decision = (
                 "approved"
@@ -110,12 +129,18 @@ class ApprovedExecutionRuntime:
                     collect_outputs=collect,
                     reviewed_diagnostic_rules=rules,
                     group_manifest=manifest,
-                    permit_refill=ledger_complete and decision == "approved",
+                    permit_refill=ledger_complete and decision == "approved" and not suspended
+                    and not (filling and manifest == parent and "completed_parent" in fill["scope"]),
                     project_limit=limit,
                 )
                 if result is None:
                     raise ApprovalError("batch no longer available for reconciliation")
                 status = result["execution_status"]
+                if auto and status["needs_attention_count"]:
+                    suspended = True
+                if filling and (status["needs_attention_count"] or status["scheduler_failure_count"]
+                                or status["refill_paused"] or status["unsubmitted_count"]):
+                    suspended = True
                 row["execution_status"] = status
                 row["environment_finalization"] = result["environment_finalization"]
                 pending |= bool(
@@ -124,6 +149,8 @@ class ApprovedExecutionRuntime:
                     or (status["unsubmitted_count"] and decision == "approved")
                 )
             except (ValueError, RuntimeError, OSError, KeyError) as exc:
+                if filling or auto:
+                    suspended = True
                 row["error"] = str(exc)
                 pending = True
             results.append(row)
@@ -140,10 +167,11 @@ class ApprovedExecutionRuntime:
         return {
             "phase": self.workflow.status(project).phase.value,
             "batches": results,
+            **({"fill_pending": pending or bool(occupied)} if filling else {}),
             "occupied_slots": occupied if ledger_complete else None,
             **({} if ledger_complete else {"pause_code": "PROJECT_EXECUTION_LEDGER_INCOMPLETE"}),
             "project_max_unfinished": limit,
-            "paused": not ledger_complete
+            "paused": not ledger_complete or bool(filling and suspended and not occupied)
             or any(
                 "error" in row
                 or row["approval_state"] == "pending"
@@ -433,12 +461,36 @@ class ApprovedExecutionRuntime:
             if actual != task.input_hash:
                 raise ApprovalError(f"staged input differs from the approved batch: {task.task_id}")
 
+        trial_block = None
+        try:
+            trial_check = self.scopes.trial_submission_check(project_id, approval, artifact, context)
+        except ApprovalError:
+            trial_check = None
+            trial_block = "approval_rejected"
+            permit_refill = False
         remaining_checked = False
 
+        replaced=set()
+        if trial_check is not None and getattr(trial_check,"autonomy",None) and group_manifest is not None:
+            from .autonomous import replacements
+            try:
+                replaced=set(replacements(self.scopes,project_id,trial_check.parent,context))
+            except (ValueError,RuntimeError,KeyError,OSError):
+                permit_refill=False
+                trial_block="approval_rejected"
+
         def can_submit(attempt_id):
-            nonlocal remaining_checked
-            require_approval()
-            if context.ledger.occupied_slots(project_id) >= project_limit:
+            nonlocal remaining_checked, trial_block
+            try:
+                require_approval()
+            except ApprovalError:
+                trial_block = "approval_rejected"
+                return False
+            if (
+                project_limit is not None
+                and context.ledger.occupied_slots(project_id) >= project_limit
+            ):
+                trial_block = "project_slots"
                 return False
             if not remaining_checked:
                 for attempt in attempts:
@@ -450,23 +502,48 @@ class ApprovedExecutionRuntime:
                 remaining_checked = True
             else:
                 verify_bytes(context.ledger.get_attempt(attempt_id))
+            if trial_check is not None:
+                try:
+                    allowed = trial_check()
+                    if not allowed:
+                        trial_block = "trial_slots"
+                    return allowed
+                except ApprovalError as exc:
+                    trial_block = {
+                        "trial clock unavailable": "clock_unavailable",
+                        "invalid SSH trial clock": "clock_unavailable",
+                        "trial inactive or expired; reconcile only": "trial_inactive",
+                        "cumulative trial task limit exceeded": "task_limit",
+                    }.get(str(exc), "approval_rejected")
+                    return False
+                except Exception:
+                    trial_block = "validation_unavailable"
+                    return False
             return True
 
         if strategy.mode == "scheduler_array":
+            if trial_check is not None:
+                permit_refill = False
             controller = FixedArrayController(worker, attempt_ids=identifiers, **options)
         else:
             assert strategy.max_unfinished is not None
             controller = SlidingWindowController(
                 worker,
                 max_unfinished=strategy.max_unfinished,
-                can_submit=can_submit if project_limit is not None else None,
+                can_submit=can_submit
+                if project_limit is not None or trial_check is not None
+                else None,
                 **options,
             )
         if not collect_outputs and permit_refill:
-            require_approval()
+            try:
+                require_approval()
+            except ApprovalError:
+                trial_block = "approval_rejected"
+                permit_refill = False
         # A failure pauses replenishment; monitoring existing jobs remains useful.
         failed = any(
-            item.normalized_state
+            item.task_id not in replaced and item.normalized_state
             in {NormalizedExecutionState.FAILED, NormalizedExecutionState.TERMINATED}
             for item in attempts
         )
@@ -479,8 +556,40 @@ class ApprovedExecutionRuntime:
             )
             if context.ledger.occupied_slots(project_id) + unsent > project_limit:
                 permit_refill = False
+        def describe(status):
+            # Finalize the observation under the cycle lock, before its single atomic write.
+            phase = status.phase
+            reason = trial_block if status.unsubmitted_count else None
+            slots = None
+            if strategy.mode == "sliding_window" and (project_limit is not None or trial_check is not None):
+                decision = additional_batches.slot_limit_decision(self.workflow, project_id)
+                slots = additional_batches.capacity(
+                    project_limit, getattr(trial_check, "slot_limit", None), strategy.max_unfinished,
+                    context.ledger.occupied_slots(project_id), status.active_count,
+                    decision.version if decision else None)
+                if (not reason and status.unsubmitted_count and not status.reconcile_only
+                        and not status.refill_paused and status.active_count >= strategy.max_unfinished):
+                    reason = "batch_window"
+            if slots is not None and reason in ("batch_window","project_slots","trial_slots"):
+                slots["waiting_for"] = reason
+                reason = None
+            if phase == "executing" and not status.active_count and status.unsubmitted_count:
+                if any(worker.has_submission_intent(a) for a in identifiers
+                       if worker.status(a).normalized_state is NormalizedExecutionState.UNSUBMITTED):
+                    phase = "needs_attention"
+                else:
+                    phase = "submission_blocked" if reason else "pending_submission"
+            return replace(
+                status, phase=phase, submission_hash=artifact.content_hash,
+                slot_status=slots, trial_block=reason, observed_at=datetime.now(UTC).isoformat(),
+                refill_paused=status.refill_paused or bool(reason) or failed or phase=="needs_attention",
+            )
+
+        if replaced and isinstance(controller, SlidingWindowController):
+            controller.replaced_failures = {a.attempt_id for a in attempts if a.task_id in replaced}
         status = controller.run_cycle(
             identifiers,
+            describe=describe,
             reconcile_only=failed or collect_outputs or not permit_refill,
             output_complete_ids=collected_ids,
         )
@@ -491,20 +600,19 @@ class ApprovedExecutionRuntime:
             self._event(project_id, EventType.EXECUTION_STARTED)
         if (
             group_manifest is None
+            and not (status.scheduler_failure_count and getattr(getattr(trial_check,"autonomy",None),"max_engineering_retries",0))
             and status.active_count == 0
             and status.unsubmitted_count == 0
             and self.workflow.status(project_id).phase is WorkflowPhase.EXECUTING
         ):
             self._event(project_id, EventType.EXECUTION_COMPLETED)
         result = asdict(status)
-        if failed:
-            result["refill_paused"] = True
         return {
             "phase": self.workflow.status(project_id).phase.value,
             "execution_status": result,
             "submission_hash": artifact.content_hash,
             "execution_strategy": strategy.model_dump(mode="json"),
-            "paused": failed or status.needs_attention_count > 0,
+            "paused": status.refill_paused or status.needs_attention_count > 0,
             "environment_finalization": environment_finalization,
         }
 

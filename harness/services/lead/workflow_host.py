@@ -12,7 +12,49 @@ from .driver import HostDispatchError
 from .workflow_runner import StageReceipt, StageRequest
 
 
-_EVIDENCE_GUIDANCE = """按当前委托拆出要核实的事实。涉及历史项目时，先以记忆分发职责查正式项目记忆，保留首次命中顺序，按 ID 核对正式详情；有具体缺项时最多补查两轮。再按工具分发职责处理仍需原件、数据库或计算工具的事项。按本阶段原交付合同登记查到的内容、适用条件、出处和待查项，区分超时、拒绝、无匹配和详情不足；回查补得的信息单独标记。只有真实读取或工具回执才能标记完成。历史授权文字仅供定位，新增执行依当前授权。"""
+_EVIDENCE_GUIDANCE = """先阅读本次正式记忆查询的结果，核对哪些历史决定、方法和适用条件与当前研究有关。
+若已有查询回执，不要重复发起同一查询。保留查询词、状态、相关记忆 ID 和出处。
+有工具时可按 ID 展开相关详情，有明确缺项时最多补查两次。无匹配、不可用、拒绝或详情不足时如实交接，继续其他取证。
+按待核实问题查 Wiki、原件或数据库，记录真实来源和适用条件。历史记忆用于恢复上下文，新增执行依当前授权。
+"""
+
+
+def _recall_for_evidence(stage, *, include_details):
+    from ..knowledge.scoped_recall import (
+        local_memory_access, read_project_memory_detail, search_project_memory,
+    )
+    from ..mcp import Rejection
+
+    if not stage.evidence_objective:
+        return {"status": "unavailable", "code": "NO_CONFIRMED_OBJECTIVE"}
+
+    query = " ".join(stage.evidence_objective.split()).encode("utf-8")[:256].decode("utf-8", errors="ignore")
+
+    def resolve():
+        access = local_memory_access(stage.scope.project_id)
+        if access.pin.ownership_version != stage.scope.ownership_version:
+            raise Rejection("BINDING_CHANGED", "memory:binding")
+        return access
+
+    try:
+        from .research_branches import branch_for_task, project_dir
+        pin = resolve().pin
+        target = branch_for_task(project_dir(pin), stage.scope.task_ref)
+        if target and target["ownership_version"] != pin.ownership_version:
+            raise Rejection("BINDING_CHANGED", "memory:branch")
+        result = search_project_memory(query, resolve=resolve, limit=5,
+                                       branch_id=target["branch_id"] if target else None)
+    except Rejection as exc:
+        return {"query": query, "status": exc.status, "code": exc.error["code"]}
+
+    if include_details:
+        local_hits = [hit for hit in result["hits"] if hit["scope"] == "project"]
+        for hit in local_hits[:2]:
+            try:
+                hit["record"] = read_project_memory_detail(hit["memory_id"], resolve=resolve)
+            except Rejection as exc:
+                hit["record"] = {"status": exc.status, "code": exc.error["code"]}
+    return {"query": query, **result}
 
 
 @dataclass(frozen=True)
@@ -60,7 +102,8 @@ class WorkflowHostDispatcher:
         )
         prompt = handler.prepare(stage)
         if stage.stage == "evidence":
-            prompt = f"{prompt}\n{_EVIDENCE_GUIDANCE}"
+            memory = _recall_for_evidence(stage, include_details=cli.channel == "codex-native")
+            prompt = f"{prompt}\n当前项目 ID：{stage.scope.project_id}\n{_EVIDENCE_GUIDANCE}\n{canonical_json(memory)}"
         request = CodexDispatchRequest(
             dispatch_id="dispatch-" + stage.dispatch_id[:24],
             task_id=stage.round_id + ":" + stage.stage,

@@ -5,6 +5,7 @@ A historical plan or an ordinary read-only session never supplies that grant.
 """
 
 import json
+import re
 from pathlib import Path
 from dataclasses import dataclass
 from typing import Callable
@@ -27,6 +28,34 @@ def project_model_preferences(pin):
     if (value["project_id"], value["ownership_version"]) != (pin.project_id, pin.ownership_version):
         return {}
     return value["seats"]
+
+
+def assignment_model_preferences(pin, task_ref):
+    defaults = project_model_preferences(pin)
+    if not hasattr(pin, "state_root") or not re.fullmatch(r"workflow-task-[a-f0-9]+", task_ref):
+        return defaults
+
+    from harness.services.mcp import scoped_path
+    from llm_materials.storage.layout import StorageLayout
+
+    root = Path(pin.state_root)
+    directory = StorageLayout(root).project_dir(pin.project_id)
+    path = scoped_path(directory / "routing" / "assignments" / (task_ref + ".preferences.json"), root)
+    if not path.exists():
+        return defaults
+    value = json.loads(path.read_text("utf-8"))
+    expected = Scope(project_id=pin.project_id, ownership_version=pin.ownership_version, task_ref=task_ref)
+    if value["scope"] != expected.model_dump(mode="json"):
+        raise ValueError("WORKFLOW_PREFERENCES_SCOPE_MISMATCH")
+    seats = value["seats"]
+    if not isinstance(seats, dict) or not all(
+        seat in WORKFLOWS["research-loop"].model_seats and isinstance(choice, dict)
+        and {"channel", "model", "effort"} <= choice.keys() <= {"channel", "model", "effort", "endpoint"}
+        and all(isinstance(field, str) and field for field in choice.values())
+        for seat, choice in seats.items()
+    ):
+        raise ValueError("WORKFLOW_PREFERENCES_INVALID")
+    return {**defaults, **seats}
 
 
 @dataclass(frozen=True)
@@ -174,7 +203,7 @@ class WorkflowControl:
                 defaults = preferred
             except ValueError:
                 pass
-        preferences = project_model_preferences(state.pin) if state and hasattr(state, "pin") else {}
+        preferences = assignment_model_preferences(state.pin, access.scope.task_ref) if state and hasattr(state, "pin") else {}
         for seat in preview["seats"]:
             choice = preferences.get(seat["seat"])
             if choice:

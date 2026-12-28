@@ -8,11 +8,11 @@ import re
 import subprocess
 import sys
 from dataclasses import replace
-from itertools import islice, zip_longest
 from pathlib import Path
 
 from starlette.responses import JSONResponse
 
+from harness.services.knowledge.scoped_recall import merge_ranked_memory_hits
 from harness.services.knowledge.workbench_memory import ZONES, _selector
 from harness.services.mcp import Rejection, scoped_path
 from harness.services.workbench_commands import _memory_capabilities
@@ -197,14 +197,16 @@ def prepare_recall(queries, session, current, query, limit, source_project=None)
             outcomes.append("unavailable")
             continue
         outcomes.append(outcome)
-        groups.append([
+        local_hits = [
             {**{key: hit[key] for key in ("memory_id", "score", "locations", "detail")},
              "source_project_id": project, "source_ownership_version": state.pin.ownership_version}
             for hit in data["hits"][:limit]
-        ])
+        ]
+        from harness.services.lead.branch_evidence import annotate_hits
+        annotate_hits(state.pin, local_hits)
+        groups.append((options, local_hits))
 
-    ranked = (hit for batch in zip_longest(*groups) for hit in batch if hit is not None)
-    hits = list(islice(ranked, limit))
+    hits = merge_ranked_memory_hits(groups, limit)
     if not outcomes or all(outcome == "unavailable" for outcome in outcomes):
         status = "unavailable"
     elif any(outcome in {"partial", "unavailable"} for outcome in outcomes):

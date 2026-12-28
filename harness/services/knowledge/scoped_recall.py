@@ -130,7 +130,35 @@ def _bounded_hits(reply, public, version, limit):
     return hits, {"status": "ok" if hits else "no_match"}
 
 
-def search_project_memory(query, *, resolve, limit=10, read=None):
+def merge_ranked_memory_hits(groups, limit, branch_id=None):
+    """Compare scores within one vector deployment and interleave distinct deployments."""
+    deployments = {}
+    for index, (options, hits) in enumerate(groups):
+        key = (options.get("qdrant_url"), options.get("embedding_snapshot"))
+        if not all(isinstance(value, str) and value for value in key):
+            key = index
+        deployments.setdefault(key, []).append(hits)
+
+    def interleave(batches):
+        return (hit for batch in zip_longest(*batches) for hit in batch if hit is not None)
+
+    # Stable ties retain the previous rank-wise source order.
+    ranked = [sorted(interleave(batches), key=lambda hit: -hit["score"])
+              for batches in deployments.values()]
+    if branch_id is None:
+        return list(islice(interleave(ranked), limit))
+    for rank, hit in enumerate(interleave(ranked), 1):
+        hit["original_rank"] = rank
+    for deployment in ranked:
+        deployment.sort(key=lambda hit: (-hit["score"], hit.get("branch_id") != branch_id,
+                                         hit.get("scope") != "project"))
+    out = list(islice(interleave(ranked), limit))
+    for rank, hit in enumerate(out, 1):
+        hit["rank"] = rank
+    return out
+
+
+def search_project_memory(query, *, resolve, limit=10, read=None, branch_id=None):
     """Search the selected project, the owner's authorized projects and shared sources.
 
     The host resolver checks the current session or authenticated CLI binding and
@@ -147,6 +175,11 @@ def search_project_memory(query, *, resolve, limit=10, read=None):
     access = resolve()
     sources = _memory_sources(access)
 
+    if branch_id is not None:
+        from ..lead.research_branches import list_branches
+        if branch_id not in {b["branch_id"] for b in list_branches(access.pin)}:
+            raise Rejection("ACCESS_DENIED", "memory:branch")
+
     def check_access():
         if resolve() != access or _memory_sources(access) != sources:
             raise Rejection("BINDING_CHANGED", "memory:binding")
@@ -161,8 +194,11 @@ def search_project_memory(query, *, resolve, limit=10, read=None):
             ), python)
         except Fault as exc:
             reply = {"code": exc.code}
-        hits, outcome = _bounded_hits(reply, public, version, limit)
-        groups.append(hits)
+        hits, outcome = _bounded_hits(reply, public, version, min(_LIMIT, 2*limit) if branch_id else limit)
+        if public["scope"] == "project":
+            from ..lead.branch_evidence import annotate_hits
+            annotate_hits(access.pin, hits)
+        groups.append((options, hits))
         observations.append({**public, **outcome})
         postgres = options.get("postgres", {})
         protected.update(value for value in (
@@ -170,10 +206,7 @@ def search_project_memory(query, *, resolve, limit=10, read=None):
             postgres.get("password"), python,
         ) if isinstance(value, str) and value)
 
-    # Backend scores are local to their sources; interleave ranked lists without
-    # assuming that different embedding deployments assign comparable scores.
-    ranked = (hit for batch in zip_longest(*groups) for hit in batch if hit is not None)
-    hits = list(islice(ranked, limit))
+    hits = merge_ranked_memory_hits(groups, limit, branch_id)
     unresolved = sum(row["status"] == "unavailable" for row in observations)
     if not observations or unresolved == len(observations):
         status = "unavailable"
@@ -281,6 +314,7 @@ def main(argv=None):
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--query")
     action.add_argument("--detail", metavar="MEMORY_ID")
+    parser.add_argument("--branch-id")
     parser.add_argument("--limit", default="10")
     args, unknown = parser.parse_known_args(argv)
     if unknown:
@@ -296,7 +330,8 @@ def main(argv=None):
         if args.detail is not None:
             result = read_project_memory_detail(args.detail, resolve=resolve)
         else:
-            result = search_project_memory(args.query, resolve=resolve, limit=limit)
+            result = search_project_memory(args.query, resolve=resolve, limit=limit,
+                                           **({'branch_id': args.branch_id} if args.branch_id else {}))
     except Rejection as exc:
         result = {"status": "rejected", "code": exc.error["code"]}
         exit_code = 1

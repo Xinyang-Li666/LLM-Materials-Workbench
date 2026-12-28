@@ -85,6 +85,16 @@ class ExpandPayload(StrictContract):
     columns: list[NonEmptyStr] = Field(default_factory=list)
     where: dict[str, Any] = Field(default_factory=dict)
     limit: int = Field(default=20, ge=1, le=100)
+    line: int | None = Field(default=None, strict=True, ge=1, exclude_if=lambda v: v is None)
+    expected_sha256: Sha256Hex | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def wiki_window(self) -> ExpandPayload:
+        if (self.line is None) != (self.expected_sha256 is None):
+            raise ValueError("Wiki line and fingerprint must be provided together")
+        if self.line is not None and (self.record_ids or self.columns or self.where):
+            raise ValueError("Wiki location cannot be mixed with database selectors")
+        return self
 
 
 class QueryPayload(StrictContract):

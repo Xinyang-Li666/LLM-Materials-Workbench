@@ -163,7 +163,10 @@ def prepare_source(queries, session, pid, kind, params, view=None, *, workflow_c
         elif kind == "tools":
             data = tools_projection(session, state)
         else:
-            data = jobs(state.reads.artifacts.root, pid, queries.clock)
+            source = state.pin.as_dict().get("training_submission_receipt")
+            data = jobs(state.reads.artifacts.root, pid, queries.clock, submission_receipt=source)
+            from harness.services.lead.branch_evidence import annotate_jobs
+            annotate_jobs(state.pin, data)
         response = JSONResponse(data)
         if (graph or kind == "tools") and len(response.body) > JSON_LIMIT:
             raise Fault(413)

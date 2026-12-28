@@ -59,3 +59,35 @@ def resolve_execution_strategy(
 
         bounded_array_machine_class()
     return request
+
+
+
+def ordinary_submission_preview(
+    strategy: ExecutionStrategyRequest,
+    *,
+    task_count: int,
+    project_occupied: int,
+    project_limit: int | None,
+    has_dependencies: bool,
+) -> dict[str, int | str | bool | None] | None:
+    """Describe the first wave of a newly prepared ordinary batch."""
+    if strategy.mode != "sliding_window":
+        return None
+    assert strategy.max_unfinished is not None
+    available = strategy.max_unfinished
+    if project_limit is not None:
+        available = min(available, max(0, project_limit - project_occupied))
+    first_wave = min(task_count, available)
+    refill = first_wave < task_count
+    return {
+        "recommended_route": (
+            "review_dependencies" if has_dependencies else "sliding_window" if refill else "direct"
+        ),
+        "task_count": task_count,
+        "batch_max_unfinished": strategy.max_unfinished,
+        "project_max_unfinished": project_limit,
+        "project_occupied_slots": project_occupied,
+        "available_slots": available,
+        "first_wave_count": None if has_dependencies else first_wave,
+        "refill_required": None if has_dependencies else refill,
+    }

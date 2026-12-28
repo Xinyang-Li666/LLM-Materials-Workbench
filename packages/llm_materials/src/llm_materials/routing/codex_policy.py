@@ -161,6 +161,7 @@ _ALLOWED_MODELS = {
     "gpt-6-sol",
     "gpt-6-luna",
     "gpt-6.2-astra",
+    "gpt-6.3-astra",
     "gpt-6.2-sol",
     "claude-opus-5-5",
 }

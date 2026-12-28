@@ -25,7 +25,7 @@ from .server import CredentialReader, McpServer
 from .real_bindings import _check_read_inputs
 
 _SYNTHETIC_CREDENTIAL = "synthetic-materials-mcp-reader"
-_PILOT_PROJECT = "perovskite-low-kappa-high-cte-20261012"
+_PILOT_PROJECT = "workbench-example-project"
 _PILOT_WORKSPACE = "llm-materials"
 
 

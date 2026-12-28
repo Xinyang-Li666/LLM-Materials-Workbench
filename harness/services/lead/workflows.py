@@ -180,6 +180,12 @@ class WorkflowStore:
             record = dict(round_id=round_id, binding_revision=revision, state="open",
                           parent_round=parent_round, input=parent["deliverable"] if parent else None,
                           opened_at=datetime.now(UTC).isoformat())
+            if bound_workflow(bindings[-1]).deliverable == "report":
+                from .branch_delivery import freeze
+                info = dict(**record, **scope.model_dump(mode="json"))
+                freeze(self.root/scope.project_id,info)
+                if "delivery" in info:
+                    record["delivery"] = info["delivery"]
             rounds[round_id] = record
             _atomic_json(path, state)
             return record
@@ -200,6 +206,12 @@ class WorkflowStore:
                 return record
             binding = state["bindings"][record["binding_revision"] - 1]
             self.verify_closure(scope, bound_workflow(binding), record, deliverable)
+            if bound_workflow(binding).deliverable == "report":
+                from .branch_delivery import require_verified_delivery
+                info = dict(**record, **scope.model_dump(mode="json"))
+                receipt = require_verified_delivery(self.root/scope.project_id,info,output)
+                if receipt:
+                    record["delivery_ref"] = receipt["delivery_ref"]
             record.update(state="closed", deliverable=output, closed_at=datetime.now(UTC).isoformat())
             _atomic_json(path, state)
             return record

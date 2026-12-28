@@ -275,11 +275,14 @@ class _RuntimeOperations:
         return self.workflow.submit_next_design(
             intent.project_id, intent.actor, submission.expected_revision,
             submission.draft.model_dump(mode="json"),
+            replaces=submission.replaces.model_dump(mode="json") if submission.replaces else None,
+            reopen_approved=(submission.reopen_approved.model_dump(mode="json")
+                             if submission.reopen_approved else None),
         )
 
     def advance(self, intent: UserIntent) -> object:
         state = self.workflow.status(intent.project_id)
-        if "prepared_plan" in intent.payload:
+        if "prepared_plan" in intent.payload or "modeling_plan" in intent.payload:
             return self._advance_prepared_plan(intent, state)
         if state.phase is WorkflowPhase.DRAFT:
             discussion = self.discussions.read(intent.project_id)
@@ -429,7 +432,14 @@ class _RuntimeOperations:
     @classmethod
     def _execution_status_payload(cls, execution_status: dict[str, object]) -> dict[str, object]:
         phase = str(execution_status["phase"])
+        if (phase == "executing" and execution_status.get("total_count")
+                and execution_status.get("unsubmitted_count") == execution_status["total_count"]
+                and not execution_status.get("active_count") and not execution_status.get("needs_attention_count")):
+            phase = "submission_blocked" if execution_status.get("trial_block") else "pending_submission"
+            execution_status = dict(execution_status, phase=phase)
         actions = {
+            "pending_submission": ["check approval, available slots and submission intent"],
+            "submission_blocked": ["check submission guard before resuming"],
             "executing": ["continue scheduled monitoring"],
             "needs_attention": ["reconcile uncertain scheduler state"],
             "scheduler_complete_with_failures": [
@@ -442,6 +452,8 @@ class _RuntimeOperations:
             "scientifically_accepted": ["continue the next approved stage"],
         }
         pause_codes = {
+            "pending_submission": "PENDING_SUBMISSION",
+            "submission_blocked": "SUBMISSION_BLOCKED",
             "executing": "EXECUTION_IN_PROGRESS",
             "needs_attention": "EXECUTION_NEEDS_ATTENTION",
             "scheduler_complete_with_failures": "USER_DECISION_REQUIRED",
@@ -449,6 +461,9 @@ class _RuntimeOperations:
             "output_complete_awaiting_scientific_acceptance": "SCIENTIFIC_REVIEW_REQUIRED",
             "scientifically_accepted": "NEXT_STAGE_READY",
         }
+        if phase == "executing" and execution_status.get("trial_block"):
+            pause_codes[phase] = "REFILL_BLOCKED"
+            actions[phase] = ["monitor submitted tasks and check the refill guard"]
         return {
             "execution_status": execution_status,
             **cls._execution_status_dimensions(phase),
@@ -459,6 +474,8 @@ class _RuntimeOperations:
     @staticmethod
     def _execution_status_dimensions(phase: str) -> dict[str, str]:
         scheduler = {
+            "pending_submission": "pending_submission",
+            "submission_blocked": "submission_blocked",
             "executing": "in_progress",
             "needs_attention": "needs_attention",
             "scheduler_complete_with_failures": "failed",
@@ -649,6 +666,7 @@ class _RuntimeOperations:
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise RuntimeError("execution status snapshot is unreadable") from exc
         phases = {
+            "pending_submission", "submission_blocked",
             "executing",
             "needs_attention",
             "scheduler_complete_with_failures",
@@ -688,6 +706,11 @@ class _RuntimeOperations:
         ):
             raise RuntimeError("execution status snapshot counts are inconsistent")
         phase = value["phase"]
+        if phase in {"pending_submission", "submission_blocked"} and (
+            not unsubmitted or active or value["needs_attention_count"]
+            or (phase == "submission_blocked" and not (value.get("trial_block") and value.get("refill_paused")))
+        ):
+            raise RuntimeError("submission phase contradicts counts or reason")
         if (
             (
                 phase == "scientifically_accepted"
@@ -946,30 +969,54 @@ class _RuntimeOperations:
         }
 
     def _advance_prepared_plan(self, intent: UserIntent, state) -> dict[str, object]:
-        from llm_materials.workflow.prepared_package import PreparedPlanReview, prepared_plan_draft
+        from llm_materials.workflow.prepared_package import (
+            ModelingPlanReview,
+            PreparedPlanReview,
+            modeling_plan_draft,
+            prepared_plan_draft,
+        )
 
-        request = PreparedPlanReview.model_validate(intent.payload["prepared_plan"])
-        if state.phase is not WorkflowPhase.DESIGN_APPROVED or state.revision != request.expected_revision:
+        local = "modeling_plan" in intent.payload
+        if local and "prepared_plan" in intent.payload:
+            raise ValueError("choose one plan review path")
+        request = (
+            ModelingPlanReview.model_validate(intent.payload["modeling_plan"])
+            if local
+            else PreparedPlanReview.model_validate(intent.payload["prepared_plan"])
+        )
+        replacement = not local and state.phase is WorkflowPhase.READY
+        if (
+            state.phase is not WorkflowPhase.DESIGN_APPROVED and not replacement
+        ) or state.revision != request.expected_revision:
             raise InvalidTransition("prepared plan review requires the expected approved design")
         approval = self.workflow.current_approval(intent.project_id, ApprovalStage.DESIGN)
-        design = self.artifacts.read(intent.project_id, ResearchArtifactType.DESIGN, approval.artifact_version)
+        design = self.artifacts.read(
+            intent.project_id, ResearchArtifactType.DESIGN, approval.artifact_version
+        )
         if (
-            design is None or design.content_hash != approval.artifact_hash
+            design is None
+            or design.content_hash != approval.artifact_hash
             or design.content.get("execution_route") != "prepared_package"
         ):
             raise ValueError("prepared plan requires an approved prepared-package design")
-        draft, models = prepared_plan_draft(
-            self.layout.project_dir(intent.project_id), intent.project_id, request, design.content_hash
-        )
+        directory = self.layout.project_dir(intent.project_id)
+        if isinstance(request, ModelingPlanReview):
+            draft, models = modeling_plan_draft(directory, intent.project_id, request, design)
+        else:
+            draft, models = prepared_plan_draft(
+                directory, intent.project_id, request, design.content_hash
+            )
         artifact = self.artifacts.write_next(
             intent.project_id, ResearchArtifactType.PLAN, draft.model_dump(mode="json")
         )
-        planned = PlannedArtifact(artifact=artifact, model_sources=(), evidence_refs=draft.evidence_refs)
+        planned = PlannedArtifact(
+            artifact=artifact, model_sources=(), evidence_refs=draft.evidence_refs
+        )
         self._append_draft(planned, EventType.PLAN_DRAFTED, state=state)
         return {
             **self._planned_result(planned, WorkflowPhase.PLAN_REVIEW),
             "revision": state.revision + 1,
-            "prepared_execution_package_hash": request.package_hash,
+            "prepared_execution_package_hash": draft.prepared_execution_package_hash,
             "binding_revision": request.binding_revision,
             "bound_research_models": models,
         }
@@ -1165,6 +1212,14 @@ def build_runtime(
         )
 
     def batch_reviews(project_id, result):
+        for row in result["batches"]:
+            if "error" in row or row["approval_state"] != "approved":
+                continue
+            status = row.get("execution_status") or operations._execution_status(
+                project_id, manifest_version=row["manifest_version"]
+            )
+            if status and status.get("submission_hash") == row["manifest_hash"]:
+                row.update(operations._execution_status_payload(status))
         if result.get("phase") != WorkflowPhase.EXECUTION_COMPLETED:
             return result
         for row in result["batches"]:
@@ -1173,7 +1228,7 @@ def build_runtime(
             status = row.get("execution_status") or operations._execution_status(
                 project_id, manifest_version=row["manifest_version"]
             )
-            if status:
+            if status and status.get("submission_hash") in (None, row["manifest_hash"]):
                 row.update(
                     operations._execution_review_payload(
                         project_id,
@@ -1223,6 +1278,8 @@ def build_runtime(
             digest,
             intent.actor,
             revoke=intent.kind is IntentKind.REVOKE_RESEARCH_AUTHORIZATION,
+            rolling_parent=intent.payload.get("rolling_parent"),
+            hto_confirmation=intent.payload.get("hto_confirmation"),
         )
 
     def bind_submission_scope(intent: UserIntent) -> object:
@@ -1325,6 +1382,13 @@ def build_runtime(
         raw = intent.payload.get("structure_operation")
         if not isinstance(raw, dict):
             raise ValueError("prepare_structures requires structure_operation object")
+        from llm_materials.workflow.prepared_package import check_model_sources, local_modeling_plan
+
+        model_plan = local_modeling_plan(workflow, intent.project_id)
+        if model_plan:
+            check_model_sources(layout.project_dir(intent.project_id), model_plan)
+        if "modeling_correction" in intent.payload:
+            return structure_service.prepare(intent.project_id, raw, correction=intent.payload["modeling_correction"])
         return structure_service.prepare(intent.project_id, raw)
 
     def execute_structures(intent: UserIntent) -> object:
@@ -1365,6 +1429,8 @@ def build_runtime(
             )
         return WorkflowCodexBackend(workflow).execute(intent)
 
+    from .workflow.research_updates import handle as autonomy_handle, inbox as research_inbox
+
     def status_with_structures(intent: UserIntent) -> object:
         base = WorkflowCodexBackend(
             workflow,
@@ -1377,8 +1443,27 @@ def build_runtime(
             ),
         ).execute(intent)
         decision = additional_batches.slot_limit_decision(workflow, intent.project_id)
+        observation = {}
+        state = base.get("project") if isinstance(base, dict) else base
+        if getattr(state, "phase", None) in (WorkflowPhase.READY_TO_SUBMIT, WorkflowPhase.EXECUTING):
+            parent = workflow.current_approval(intent.project_id, ApprovalStage.SUBMISSION)
+            if parent:
+                children = additional_batches.members(workflow, intent.project_id, parent)
+                if children:
+                    rows = additional_batches.recovery_rows(workflow, intent.project_id, parent, children)
+                    observation = batch_reviews(intent.project_id, {"batches": rows})
+                else:
+                    snapshot = operations._execution_status(intent.project_id)
+                    if snapshot and snapshot.get("submission_hash") == parent.artifact_hash:
+                        observation = operations._execution_status_payload(snapshot)
+        try:
+            notices = research_inbox(research_authorizations, intent.project_id)
+            if notices:
+                observation["research_updates"] = notices
+        except (RuntimeError, ValueError, OSError, KeyError):
+            observation["research_updates"] = {"error":"RESEARCH_UPDATES_UNAVAILABLE"}
         if structure_service is None:
-            if decision is None:
+            if decision is None and not observation:
                 return base
             project_payload = base if isinstance(base, dict) else base.model_dump(mode="json")
         else:
@@ -1388,7 +1473,7 @@ def build_runtime(
             project_payload = {**project_payload, "project_slot_limit": {
                 "version": decision.version, **decision.content,
             }}
-        return project_payload
+        return {**project_payload, **observation}
 
     def resume_with_structures(intent: UserIntent) -> object:
         base = operations.resume(intent)
@@ -1396,6 +1481,10 @@ def build_runtime(
         recovery: dict[str, Any] = {}
         parent = workflow.current_approval(intent.project_id, ApprovalStage.SUBMISSION)
         appended = additional_batches.members(workflow, intent.project_id, parent) if parent else []
+        if not appended and parent and base["phase"] in (WorkflowPhase.READY_TO_SUBMIT, WorkflowPhase.EXECUTING):
+            snapshot = operations._execution_status(intent.project_id)
+            if snapshot and snapshot.get("submission_hash") == parent.artifact_hash:
+                base.update(operations._execution_status_payload(snapshot))
         if appended:
             recovery = batch_reviews(
                 intent.project_id,
@@ -1425,6 +1514,32 @@ def build_runtime(
         }
 
     def advance_with_structures(intent: UserIntent) -> object:
+        result = advance_step(intent)
+        if isinstance(result,dict):
+            try:
+                notices=research_inbox(research_authorizations,intent.project_id)
+                if notices:
+                    return {**result,"research_updates":notices}
+            except (ValueError, RuntimeError, OSError, KeyError):
+                return {**result,"research_updates":{"error":"RESEARCH_UPDATES_UNAVAILABLE"}}
+        return result
+
+    def advance_step(intent: UserIntent) -> object:
+        from llm_materials.workflow.prepared_package import (
+            PreparedPlanReview,
+            local_modeling_plan,
+            require_modeling_results,
+        )
+
+        if "modeling_plan" in intent.payload or "prepared_plan" in intent.payload:
+            if workflow.status(intent.project_id).phase is WorkflowPhase.READY:
+                if "prepared_plan" not in intent.payload:
+                    raise InvalidTransition("modeling plan requires design approval")
+                require_modeling_results(
+                    structure_service, intent.project_id,
+                    PreparedPlanReview.model_validate(intent.payload["prepared_plan"]),
+                )
+            return operations.advance(intent)
         if workflow.status(intent.project_id).phase is WorkflowPhase.SUBMISSION_REVIEW:
             try:
                 derived = research_authorizations.authorize_pending(intent.project_id)
@@ -1462,6 +1577,10 @@ def build_runtime(
                     intent.project_id, pending.version, pending.content_hash
                 )
                 return {"phase": "ready", "structure_operation": result}
+        if workflow.status(intent.project_id).phase is WorkflowPhase.READY and local_modeling_plan(
+            workflow, intent.project_id
+        ):
+            return {"phase": "ready", "paused": True, "pause_code": "LOCAL_MODELING_ONLY"}
         return operations.advance(intent)
 
     return WorkflowCodexBackend(
@@ -1489,6 +1608,7 @@ def build_runtime(
             IntentKind.REVOKE_RESEARCH_AUTHORIZATION: decide_research_authorization,
             IntentKind.BIND_SUBMISSION_SCOPE: bind_submission_scope,
             IntentKind.RECORD_STAGE_COMPLETION: record_stage_completion,
+            IntentKind.RESEARCH_AUTONOMY: lambda intent: autonomy_handle(research_authorizations,intent),
             IntentKind.PREPARE_ADDITIONAL_BATCH: lambda intent: additional_batches.prepare(
                 workflow, research_authorizations, intent.project_id, intent.payload
             ),

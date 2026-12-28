@@ -25,6 +25,7 @@ class ProjectSlotLimitUpdate(StrictContract):
     expected_version: int = Field(strict=True, ge=0)
     max_unfinished: int = Field(strict=True, ge=1)
     reason: NonEmptyStr
+    active_manifest_hash: Sha256Hex | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 def artifacts(workflow, project, kind, *, start=1):
@@ -105,6 +106,17 @@ def project_limit(workflow, project):
     return manifest.content["additional_batch"]["project_max_unfinished"]
 
 
+def capacity(project_limit, trial_limit, window, occupied, active, version=None):
+    limits = {k:v for k,v in (("project",project_limit),("trial",trial_limit)) if v is not None}
+    ceiling = min(limits.values(), default=None)
+    free = max(0, ceiling-occupied) if ceiling is not None else None
+    batch_free = max(0, window-active)
+    return dict(project_version=version, limits=limits, effective_limit=ceiling,
+                occupied=occupied, remaining=free, batch_window=window, batch_active=active,
+                available=min(batch_free,free) if free is not None else batch_free,
+                limiting_sources=[k for k,v in limits.items() if v==ceiling])
+
+
 def update_project_slot_limit(workflow, scopes, project, payload, actor):
     update = ProjectSlotLimitUpdate.model_validate(payload)
     if not actor:
@@ -119,12 +131,22 @@ def update_project_slot_limit(workflow, scopes, project, payload, actor):
         if update.expected_version != version:
             raise ApprovalError("project slot limit decision version changed")
         state = workflow.status(project)
-        if state.phase not in {
+        live = update.active_manifest_hash is not None
+        if live:
+            parent = workflow.current_approval(project, ApprovalStage.SUBMISSION)
+            if (state.phase != WorkflowPhase.EXECUTING or not parent
+                    or parent.artifact_hash != update.active_manifest_hash or not prior):
+                raise ApprovalError("active manifest and prior project decision required")
+            active = workflow.artifacts.read(project, Kind.SUBMISSION, parent.artifact_version)
+            if (not active or active.content_hash != parent.artifact_hash
+                    or active.content["execution_strategy"]["mode"] != "sliding_window"):
+                raise ApprovalError("live adjustment requires ordinary sliding window")
+        elif state.phase not in {
             WorkflowPhase.EXECUTION_COMPLETED, WorkflowPhase.DESIGN_REVIEW,
             WorkflowPhase.DESIGN_APPROVED, WorkflowPhase.PLAN_REVIEW, WorkflowPhase.PLAN_APPROVED,
         }:
             raise ApprovalError("project slot limit can only be updated between execution rounds")
-        if scopes.execution_context(project).ledger.occupied_slots(project):
+        if not live and scopes.execution_context(project).ledger.occupied_slots(project):
             raise ApprovalError("project has in-flight jobs or unresolved submission receipts")
         decision = workflow.artifacts.write_next(project, Kind.PROJECT_SLOT_LIMIT, requested | {
             "previous_max_unfinished": project_limit(workflow, project),
@@ -149,6 +171,20 @@ def validate_addition(workflow, project, addition, tasks, resources, context):
     parent = workflow.current_approval(project, ApprovalStage.SUBMISSION)
     if parent is None or parent.artifact_hash != addition.parent_manifest_hash:
         raise ApprovalError("additional batch must reference the active approved manifest")
+    from .gk_fill import FillPackage
+    from .autonomous import DerivedPackage
+    if isinstance(addition, DerivedPackage):
+        if parent.actor != "research-authorization:" + addition.scope_hash:
+            raise ApprovalError("wrong autonomous parent")
+    elif isinstance(addition, FillPackage):
+        if project != addition.project or parent.artifact_version != 16:
+            raise ApprovalError("wrong fill parent")
+    elif parent.actor.startswith("research-authorization:"):
+        digest = parent.actor.split(":",1)[1]
+        bound = next((a for a in artifacts(workflow, project, Kind.RESEARCH_AUTHORIZATION)
+                      if a.content_hash == digest), None)
+        if not bound or (bound.content.get("trial_window") or {}).get("rolling"):
+            raise ApprovalError("rolling trial requires a new reviewed package")
     original = workflow.artifacts.read(project, Kind.SUBMISSION, parent.artifact_version)
     if (
         original is None
@@ -217,10 +253,13 @@ def prepare(workflow, scopes, project, payload):
 
 
 def decisions(workflow, project):
-    return {
-        d.content["manifest_hash"]: d.content
-        for d in artifacts(workflow, project, Kind.BATCH_DECISION)
-    }
+    from .gk_fill import approved
+    from .autonomous import approvals
+    result = approved(workflow, project)
+    result.update(approvals(workflow, project))
+    result.update({d.content["manifest_hash"]: d.content
+                   for d in artifacts(workflow, project, Kind.BATCH_DECISION)})
+    return result
 
 
 def decide(workflow, project, *, version, digest, actor, revoke):
@@ -242,6 +281,15 @@ def decide(workflow, project, *, version, digest, actor, revoke):
             or parent.artifact_hash != manifest.content["additional_batch"]["parent_manifest_hash"]
         ):
             raise ApprovalError("additional manifest parent approval changed")
+        if not revoke and parent.actor.startswith("research-authorization:"):
+            from .research_authorization import ResearchAuthorizationService
+
+            auth = ResearchAuthorizationService(workflow)
+            for row in auth._all(project, Kind.RESEARCH_AUTHORIZATION):
+                if row.content_hash == parent.actor.split(":", 1)[1] and (
+                    row.content.get("trial_window") or {}
+                ).get("rolling"):
+                    raise ApprovalError("rolling trial requires a new reviewed package")
         prior = decisions(workflow, project).get(digest)
         value = {
             "manifest_version": version,
@@ -251,7 +299,15 @@ def decide(workflow, project, *, version, digest, actor, revoke):
         }
         if prior and prior["state"] == value["state"]:
             return prior
-        if workflow.status(project).phase is not WorkflowPhase.EXECUTING or (
+        phase = workflow.status(project).phase
+        revoke_fill = False
+        if revoke and phase is WorkflowPhase.EXECUTION_COMPLETED and prior:
+            from .gk_fill import grant
+            fill = grant(workflow, project)
+            revoke_fill = bool(fill and fill["scope"].get("completed_parent")
+                               and fill["scope"]["manifest"] == parent.artifact_hash
+                               and prior in fill["children"])
+        if (phase is not WorkflowPhase.EXECUTING and not revoke_fill) or (
             prior and prior["state"] == "revoked"
         ):
             raise ApprovalError("batch closed or approval already revoked")

@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import secrets
+import subprocess
 import sys
 import threading
 import time
@@ -43,7 +44,7 @@ from .local_tls import HOST, certificate_paths, local_principal, path_owner
 from .queries import Delegation
 from .session import SESSION_LIFETIME, Grant, cookie_names
 
-PROJECT = "perovskite-low-kappa-high-cte-20261012"
+PROJECT = "workbench-example-project"
 WORKSPACE = "llm-materials"
 SCOPES = frozenset({"project:read", "scicrucible:read"})
 WORKBENCH_BINDING = Path(__file__).resolve().parents[2] / ".runtime/workbench-binding.json"
@@ -372,6 +373,20 @@ class WorkflowChat:
     def matches(self, project, run):
         return (project, run) == (self.project, self.run)
 
+    def document_branch(self, session, state):
+        if session.project_id != self.project or self.pin is None:
+            return None
+        if self.pin != state.pin:
+            raise ValueError("WORKFLOW_BINDING_CHANGED")
+        from .workflow_assignment import assignment
+        run = self.run
+        if not run.startswith("workflow-task-"):
+            return None
+        record = assignment(state.pin, self.thread, task_ref=run)
+        if not record or record["owner"] != session.principal:
+            raise ValueError("WORKFLOW_OWNER_MISMATCH")
+        return record.get("branch_id")
+
     def assignment_row(self, session, state):
         if session.project_id != self.project:
             return None
@@ -384,9 +399,13 @@ class WorkflowChat:
         if not record or record["task_ref"] != run or record["owner"] != session.principal:
             return None
         from .workflow_handoff import read_handoffs
-        from harness.services.lead.workflow_control import project_model_preferences
-        return dict(id=run, task_ref=run, label=record["objective"], skip_review=bool(active and active["skip_review"]),
-                    handoffs=read_handoffs(state.pin, record), preferences=project_model_preferences(state.pin))
+        from harness.services.lead.workflow_control import assignment_model_preferences
+        from .workflow_round import rounds, select
+        history=rounds(state.pin,record)
+        def load_round(rid):
+            return read_handoffs(state.pin,select(state.pin,record,rid))
+        return dict(id=run, task_ref=run, label=record["objective"], round_rows=history, load_round=load_round, skip_review=bool(active and active["skip_review"]),
+                    handoffs=[] if history else read_handoffs(state.pin, record), preferences=assignment_model_preferences(state.pin, run))
 
     def queue(self, draft):
         import shutil
@@ -443,9 +462,32 @@ class WorkflowChat:
                        timeout=20, check=True, capture_output=True)
 
 
+def start_local_memory(registry, console):
+    # Only the local developer binding owns these existing services and data roots.
+    if os.name != "nt" or registry.path.resolve() != WORKBENCH_BINDING.resolve():
+        return
+    if not any(pin.as_dict().get("memory") for pin in registry.snapshot().pins):
+        return
+    repo = WORKBENCH_BINDING.parent.parent
+    script = repo / "harness/ops/start-perovskite-memory.ps1"
+    if not script.is_file():
+        return
+    powershell = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    try:
+        subprocess.run(
+            [str(powershell), "-NoProfile", "-NonInteractive", "-File", str(script)],
+            cwd=repo, check=True, timeout=150,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.SubprocessError):
+        print("记忆服务未就绪，工作台仍会启动。请查看 PostgreSQL 和 Qdrant 的启动日志。",
+              file=console, flush=True)
+
+
 def launch(
     port, cert, key, fingerprint, console, *,
     browser=True, reset_sessions=False, workflow_control=None, rsi_worker=None, workflow_chat=None,
+    start_memory=False,
 ):
     """Start the reader and optionally mount an owner-supplied workflow controller.
 
@@ -460,6 +502,8 @@ def launch(
     url = origin + "/"
     registry = FORMAL_BINDING
     grant = formal_grant(registry)
+    if start_memory:
+        start_local_memory(registry, console)
     pair = StartupPair()
     def verify_card_owner(principal, root, message):
         from .card_verification import verify_owner
@@ -523,6 +567,7 @@ def main(argv=None):
     parser.add_argument("--workflow-chat", nargs=2, metavar=("PROJECT", "RUN"),
                         help="将指定项目和运行的模型配置请求发回启动此工作台的 Codex 对话")
     parser.add_argument("--workflow-hosts", type=Path, help="Owner-verified CLI receipt manifest for this assignment")
+    parser.add_argument("--private-pin", type=Path, help="启动时按独立的本机可信配置同步已批准的私有快照")
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--reset-sessions", action="store_true", help="启动时撤销此地址的所有配对")
     args = parser.parse_args(argv)
@@ -532,6 +577,15 @@ def main(argv=None):
             cert, key, fingerprint = certificate_paths(args.cert_dir, args.cert, args.key)
         else:
             cert = key = fingerprint = None
+        if args.private_pin:
+            from harness.services.private_release import sync_local
+            if FORMAL_BINDING.path.resolve() == WORKBENCH_BINDING.resolve():
+                raise ValueError("私有快照接入需要显式指定独立的只读登记表")
+            try:
+                result = sync_local(FORMAL_BINDING, args.private_pin)
+            except (KeyError, TypeError, ValueError, OSError, Rejection) as exc:
+                raise ValueError("私有快照核验失败，请检查批准状态、文件摘要、项目和当前登记版本") from exc
+            print("私有资料已核验", result["version"], result["sha256"][:12])
         workflow_chat = None
         if args.workflow_chat:
             thread = os.environ.get("CODEX_THREAD_ID")
@@ -559,6 +613,7 @@ def main(argv=None):
                 browser=not args.no_browser,
                 workflow_chat=workflow_chat, workflow_control=control,
                 reset_sessions=args.reset_sessions,
+                start_memory=True,
             )
     except Rejection:
         parser.exit(1, "无法核实 S3 正式只读绑定。请用登记项目的本机所有者账户启动。\n")

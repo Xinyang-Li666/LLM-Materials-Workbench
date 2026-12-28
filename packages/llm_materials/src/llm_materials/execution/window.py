@@ -54,6 +54,10 @@ class BatchExecutionStatus:
     scientifically_accepted_count: int
     refill_paused: bool
     reconcile_only: bool
+    submission_hash: str | None = None
+    trial_block: str | None = None
+    slot_status: dict | None = None
+    observed_at: str | None = None
 
 
 class SlidingWindowController:
@@ -83,6 +87,7 @@ class SlidingWindowController:
         output_complete_ids: set[str] | None = None,
         scientifically_accepted_ids: set[str] | None = None,
         reconcile_only: bool = False,
+        describe: Callable[[BatchExecutionStatus], BatchExecutionStatus] | None = None,
     ) -> BatchExecutionStatus:
         if len(attempt_ids) != len(set(attempt_ids)):
             raise ValueError("attempt_ids must not contain duplicates")
@@ -94,6 +99,8 @@ class SlidingWindowController:
                     scientifically_accepted_ids=scientifically_accepted_ids or set(),
                     reconcile_only=reconcile_only,
                 )
+                if describe is not None:
+                    status = describe(status)
                 self._write_status(status)
                 return status
         except Timeout as exc:
@@ -117,7 +124,10 @@ class SlidingWindowController:
             ):
                 self.worker.run_once(attempt_id)
         states = self._states(attempt_ids)
-        refill_paused = any(state in _UNCERTAIN | _FAILURE for state in states.values())
+        replaced = getattr(self, "replaced_failures", set())
+        refill_paused = any(state in _UNCERTAIN | _FAILURE and not (
+            state is NormalizedExecutionState.FAILED and aid in replaced)
+            for aid,state in states.items())
         active_count = sum(state in _ACTIVE for state in states.values())
         if not refill_paused and not reconcile_only:
             for attempt_id in attempt_ids:

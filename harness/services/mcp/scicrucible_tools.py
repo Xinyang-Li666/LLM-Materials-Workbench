@@ -302,6 +302,7 @@ class SciCrucibleTools:
                     "record_limit",
                     "max_chars",
                     "character_limit",
+                    "char_budget",
                 )
                 else {}
             )
@@ -374,6 +375,12 @@ class SciCrucibleTools:
             for index, record in enumerate(payload[field])
             if ref is not None and isinstance(record, dict) and summary["operation_status"] == "ok"
         ]
+        if (
+            native.action == "expand" and ref and summary["operation_status"] == "ok"
+            and native.payload.line is not None and payload.get("content")
+        ):
+            # Only the opaque reference leaves the source-scoped private receipt.
+            refs.append(f"{ref}#/payload/content")
         result = _result(call_status, summary, refs)
         code = summary["operation_status"]
         options = {"native_ref": ref, "summary_ref": summary_ref, "result": result}

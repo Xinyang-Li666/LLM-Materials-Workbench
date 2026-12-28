@@ -1,13 +1,13 @@
-import { active, sha256, Reader, ReadError, type DocumentEntry } from './api'
+import { active, sha256, Reader, ReadError, type DocumentEntry, type DocumentList } from './api'
 import { button, element } from './dom'
 import { Report } from './report'
 import { opaqueId, type LinkAction } from './report-links'
 
 const mainReport = '研究主报告.md'
 const groups = ['主报告', '看板说明', '专题']
-function group(path: string) {
+function groupFor(path: string, main: string | undefined) {
   const name = path.split('/').at(-1)!
-  return path === mainReport ? 0 : /^README\.md$/i.test(name) || name.includes('说明') ? 1 : 2
+  return path === main ? 0 : /^README\.md$/i.test(name) || name.includes('说明') ? 1 : 2
 }
 function modified(entry: DocumentEntry) {
   return typeof entry.mtime === 'number' ? entry.mtime : Date.parse(entry.mtime) || 0
@@ -41,7 +41,7 @@ export async function browseDocuments(reader: Reader, root: HTMLElement, onError
     legacyReport: () => void, followLink: (target: LinkAction) => void) {
   const {signal} = reader
   root.replaceChildren(loading('正在读取项目文档…'))
-  let catalog
+  let catalog: DocumentList
   try {
     catalog = await reader.documents()
     active(signal)
@@ -54,6 +54,11 @@ export async function browseDocuments(reader: Reader, root: HTMLElement, onError
     return
   }
 
+  const reports = catalog.reports ?? []
+  const primary = reports.find(r => r.kind === 'main')
+  const main = primary ? catalog.items.find(item => primary.doc_id && item.doc_id === primary.doc_id)?.path :
+    catalog.items.find(item => item.group === '主报告')?.path ?? mainReport
+  const group = (path:string) => groupFor(path, main)
   const entries = catalog.items.slice().sort((a,b) => group(a.path) - group(b.path) ||
     modified(b) - modified(a) || a.path.localeCompare(b.path, 'zh-CN'))
   const layout = element('div', undefined, 'document-browser')
@@ -104,11 +109,38 @@ export async function browseDocuments(reader: Reader, root: HTMLElement, onError
   sidebar.append(close, list)
   if (catalog.truncated) sidebar.append(element('small', '仅显示前 5000 项'))
   layout.append(panel)
-  root.replaceChildren(toggle, layout, drawer)
+  const picker = element('select')
+  picker.setAttribute('aria-label', '研究报告')
+  const note = element('small')
+  note.setAttribute('role', 'status')
+  const activeBranch = reports.find(r => r.branch_id === catalog.active_branch_id && r.kind === 'branch')
+  const missingText = activeBranch?.availability === 'unbound' ? '当前分支报告尚未绑定，请先登记读取权限。' :
+    activeBranch ? '当前分支尚未形成报告。' : '项目主报告暂不可用。'
+  if (reports.length) {
+    const controls = element('div', undefined, 'branch-report-controls')
+    const empty = element('option', '选择报告')
+    empty.disabled = true
+    empty.value = ''
+    picker.append(empty)
+    for (const r of reports) {
+      const suffix = r.availability === 'missing' ? '（尚无报告）' : r.availability === 'unbound' ? '（未绑定）' : ''
+      const option = element('option', r.label + suffix)
+      option.disabled = !r.doc_id
+      option.value = r.doc_id ?? 'unavailable:' + r.branch_id
+      picker.append(option)
+    }
+    picker.value = activeBranch && !activeBranch.doc_id ? 'unavailable:' + activeBranch.branch_id : ''
+    picker.onchange = () => {
+      const index = entries.findIndex(entry => entry.doc_id === picker.value)
+      if (index >= 0) void open(index, 'push')
+    }
+    controls.append(toggle, element('span', '研究报告'), picker, note)
+    root.replaceChildren(controls, layout, drawer)
+  } else root.replaceChildren(toggle, layout, drawer)
   arrange()
   narrow.addEventListener('change', arrange, {signal})
   if (!entries.length) {
-    panel.append(element('p', '项目根下未找到 .md'))
+    panel.append(element('p', reports.length ? missingText : '项目根下未找到 .md'))
     return
   }
 
@@ -128,7 +160,9 @@ export async function browseDocuments(reader: Reader, root: HTMLElement, onError
     const child = reader.withSignal(reading.signal)
     if (selected >= 0) buttons[selected].removeAttribute('aria-current')
     selected = index
-    const {path} = entries[index]
+    const {path,doc_id} = entries[index]
+    picker.value = reports.find(r => r.doc_id === doc_id)?.doc_id ?? ''
+    note.textContent = activeBranch && activeBranch.doc_id !== doc_id ? '本次委托归属 · ' + activeBranch.label : ''
     const hash = route ?? '#/doc/' + encodeURIComponent(opaqueId(entries[index].doc_id) ? entries[index].doc_id! : path)
     if (location.hash !== hash) {
       if (historyMode === 'push') history.pushState(null, '', hash)
@@ -182,7 +216,7 @@ export async function browseDocuments(reader: Reader, root: HTMLElement, onError
     else if (inList && key === 'ArrowDown') index++
     else if (inList && key === 'ArrowUp') index--
     else if (key === 'g' || key === 'n' || key === 'p') {
-      index = key === 'g' ? entries.findIndex(item => item.path === mainReport) : selected + (key === 'n' ? 1 : -1)
+      index = key === 'g' ? entries.findIndex(item => item.path === main) : selected + (key === 'n' ? 1 : -1)
       if (index < 0 || index >= entries.length) return
       void open(index, 'push')
     } else return
@@ -190,9 +224,18 @@ export async function browseDocuments(reader: Reader, root: HTMLElement, onError
     move(Math.max(0, Math.min(entries.length - 1, index)), inList)
   }, {signal})
   const defaultIndex = Math.max(0, entries.findIndex(item => item.path === (catalog.default ?? mainReport)))
+  function openDefault() {
+    if (!reports.length || catalog.default) return void open(defaultIndex, 'replace')
+    reading?.abort()
+    if (selected >= 0) buttons[selected].removeAttribute('aria-current')
+    selected = -1
+    picker.value = activeBranch ? 'unavailable:' + activeBranch.branch_id : ''
+    note.textContent = ''
+    panel.replaceChildren(element('p', missingText))
+  }
   function followHash() {
     const id = requestedPath()
-    if (id === undefined) return void open(defaultIndex, 'replace')
+    if (id === undefined) return openDefault()
     const route = location.hash
     const line = Number(new URLSearchParams(route.split('?')[1]).get('line'))
     const index = entries.findIndex(item => item.doc_id === id || item.path === id)
@@ -204,7 +247,7 @@ export async function browseDocuments(reader: Reader, root: HTMLElement, onError
       selected = -1
       move(defaultIndex, false)
       document.title = '项目文档'
-      panel.replaceChildren(errorCard(new ReadError(404, 'NOT_FOUND'), () => void open(defaultIndex, 'replace'), '打开默认文档'))
+      panel.replaceChildren(errorCard(new ReadError(404, 'NOT_FOUND'), openDefault, '打开默认文档'))
     }
   }
   window.addEventListener('hashchange', followHash, {signal})

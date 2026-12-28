@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Literal
 
 from filelock import FileLock
-from pydantic import Field, JsonValue
+from pydantic import ConfigDict, Field, JsonValue
 
 from llm_materials.contracts.common import NonEmptyStr, Sha256Hex, StrictContract
 from llm_materials.storage.layout import StorageLayout
@@ -36,6 +36,8 @@ class ResearchArtifactType(StrEnum):
     STRUCTURE_ACTION_APPROVAL = "structure_action_approval"
     RESEARCH_AUTHORIZATION = "research_authorization"
     RESEARCH_AUTHORIZATION_DECISION = "research_authorization_decision"
+    AUTONOMY_EVENT = "autonomy_event"
+    GK_FILL = "gk_fill"
     BATCH_DECISION = "batch_decision"
     PROJECT_SLOT_LIMIT = "project_slot_limit"
     SUBMISSION_SCOPE = "submission_scope"
@@ -56,6 +58,16 @@ class ResearchArtifact(StrictContract):
     content: dict[str, JsonValue]
     content_hash: Sha256Hex
     path: Path
+
+
+class _FillReceiptArtifact(ResearchArtifact):
+    """Native confirmation text participates in both grant and child digests."""
+
+    model_config = ConfigDict(str_strip_whitespace=False)
+
+
+def _artifact_model(kind: ResearchArtifactType) -> type[ResearchArtifact]:
+    return _FillReceiptArtifact if kind == ResearchArtifactType.GK_FILL else ResearchArtifact
 
 
 class CheckOutcome(StrictContract):
@@ -330,7 +342,7 @@ class ResearchArtifactStore:
                 or envelope["content_hash"] != digest
             ):
                 raise ArtifactConflictError("persisted artifact envelope is inconsistent")
-            return ResearchArtifact(
+            return _artifact_model(artifact_type)(
                 project_id=project_id,
                 artifact_type=artifact_type,
                 version=version,
@@ -373,7 +385,7 @@ class ResearchArtifactStore:
             raise ValueError("artifact version must be positive")
         path = self._layout.artifact_file(project_id, artifact_type.value, version)
         digest = content_hash(content)
-        artifact = ResearchArtifact(
+        artifact = _artifact_model(artifact_type)(
             project_id=project_id,
             artifact_type=artifact_type,
             version=version,

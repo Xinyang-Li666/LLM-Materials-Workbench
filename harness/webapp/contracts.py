@@ -75,6 +75,7 @@ class Entry(Public):
     title: str
     version: Id
     topic_id: Id | None
+    topic_label: str | None = None
     subdir: str | None
     doi: str | None
     sources: list[Ref]
@@ -83,7 +84,21 @@ class Entry(Public):
     metadata_conflict: bool | None = None
 
 
+class SourceIssue(Public):
+    project_id: Id
+    reason: Literal["unreadable", "source_changed"]
+
+
+class LibraryTopic(Public):
+    id: Id
+    label: Id
+    count: Count
+
+
 class Entries(Public):
+    library_topics: list[LibraryTopic] = Field(default_factory=list)
+    source_issues: list[SourceIssue] = Field(default_factory=list)
+    total_count: Count | None = None
     snapshot: Hash | None
     items: list[Entry]
     source_projects: list[Id] = Field(default_factory=list)
@@ -165,6 +180,9 @@ class Edge(Public):
 
 
 class Graph(Public):
+    round_ids: list[str] = Field(default_factory=list)
+    selected_round: str | None = None
+    discussion_info: str | None = None
     roles: list[str] = Field(default_factory=list)
     design_available: bool = False
     lead_layout: bool = False

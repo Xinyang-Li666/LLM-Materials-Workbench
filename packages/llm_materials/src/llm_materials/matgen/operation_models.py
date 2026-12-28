@@ -134,3 +134,32 @@ class StructureOperationResult(StrictContract):
     exports: list[dict[str, JsonValue]] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
     next_actions: list[str] = Field(default_factory=list)
+
+
+def validate_generation_parameters(operation):
+    """Check local requests against MatGen's own models without running a generator."""
+    from llm_matgen.services.generation import default_generator_registry
+    from .adapter import GENERATOR_NAMES, SEEDED_GENERATORS
+
+    registry = default_generator_registry()
+    for step in operation.steps:
+        request = step.request
+        if not request:
+            continue
+        name = GENERATOR_NAMES.get(request.generator.value, request.generator.value)
+        params = dict(request.parameters)
+        if name in SEEDED_GENERATORS:
+            params["seed"] = request.seed
+        if name == "adsorption":
+            for key in ("anchor_index", "reference_axis", "charge", "spin_multiplicity", "denticity", "rigid"):
+                params.pop(key, None)
+        for key, limit in (("max_structures", request.max_structures),
+                           ("max_atoms_per_structure", request.max_atoms)):
+            if params.setdefault(key, limit) > limit:
+                raise ValueError(f"{operation.operation_id}/{step.step_id}: {key} exceeds limit")
+        if name not in registry:
+            raise ValueError(f"unknown MatGen generator: {name}")
+        try:
+            registry[name].params_model.model_validate(params)
+        except ValueError as error:
+            raise ValueError(f"{operation.operation_id}/{step.step_id}: {error}") from error

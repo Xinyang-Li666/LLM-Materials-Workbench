@@ -23,6 +23,7 @@ interface RunNode {
 interface Edge {from:string; to:string; kind:'forward'|'manual_return'|'optional'; label:string|null}
 interface Cover {status:Coverage; reason:string|null; as_of:string|null}
 interface Graph {
+  round_ids?:string[]; selected_round?:string|null; discussion_info?:string|null
   roles?:string[]; lead_layout?:boolean; design_available?:boolean
   runs:{id:string; label:string; observed_at:string|null}[]
   selected_run_id:string|null; snapshot:string|null; coverage:Cover; nodes:RunNode[]; edges:Edge[]
@@ -200,7 +201,7 @@ function connectEdges(board:HTMLElement, cards:Map<string,HTMLElement>, edges:Ed
 }
 
 const roleNames:Record<string,string> = {
-  intent_clarification:'意图澄清', evidence_retrieval:'知识取证', 'peer-1':'共研 A', 'peer-2':'共研 B',
+  intent_clarification:'意图澄清', evidence_retrieval:'知识取证', 'peer-1':'共研 A', 'peer-2':'共研 B', 'peer-3':'共研 C',
   adjudicator:'共研裁决', engineer:'工程执行', lead:'项目负责人', program_optimization:'程序优化',
   rsi_coordination:'RSI 协调', knowledge_verification:'知识核验', independent_evaluation:'独立评价',
   review:'评审', critical_analysis:'批判分析', research_planning:'科研规划', task_organization:'任务组织'
@@ -209,6 +210,7 @@ const roleCapabilities:Record<string,[string,string]> = {
   intent_clarification:['识别用户意图与歧义','确认目标、约束和待澄清问题'],
   evidence_retrieval:['查找知识与证据','提供可回查的证据包和工具结果'],
   'peer-1':['独立研判与提出方案','交付共研 A 席提案与未决问题'],
+  'peer-3':['探索新成分与可证伪机制','交付共研 C 席提案与验证判据'],
   'peer-2':['独立研判与提出方案','交付共研 B 席提案与未决问题'],
   adjudicator:['对照证据裁决分歧','记录采纳理由、异议与补证需求'],
   engineer:['执行批准范围内的工程任务','交付候选工件、验证结果与限制'],
@@ -361,7 +363,7 @@ function eventKey(card:Card) {
   return JSON.stringify([card.id,card.node_id,card.at,card.role,card.presentation,card.title,card.summary,
     card.status,card.refs.map(ref=>[ref.source_id,ref.version,ref.sha256,ref.locator])])
 }
-function sharedFeed(reader:Reader, parent:HTMLElement, run:string, graphSnapshot:string|null, onError:OnError, showEvents?:(events:Card[])=>void) {
+function sharedFeed(reader:Reader, parent:HTMLElement, run:string, graphSnapshot:string|null, onError:OnError, showEvents?:(events:Card[])=>void, round?:string|null) {
   const disclosure = run.startsWith('workflow-task-') ? element('details',undefined,'run-feed-disclosure') : null
   const label = element('summary','共享事件流')
   if (disclosure) {
@@ -378,7 +380,7 @@ function sharedFeed(reader:Reader, parent:HTMLElement, run:string, graphSnapshot
   let snapshot:string|undefined
   function load(cursor?:string) {
     void area.load(async child=>{
-      const page = await readRun(child,'agents/feed',{run_id:run,...(cursor ? {cursor} : {})})
+      const page = await readRun(child,'agents/feed',{run_id:run,...(round ? {round_id:round} : {}),...(cursor ? {cursor} : {})})
       requireData(page.run_id === run && Array.isArray(page.items))
       const body = element('div')
       coverNote(body,page.coverage)
@@ -456,12 +458,12 @@ interface WorkflowCatalog {
 
 const stageNames:Record<string,string> = {
   lead:'项目负责人 Agent', evidence:'知识与工具 Agent', 'peer-1':'共研 Agent A',
-  'peer-2':'共研 Agent B', synthesis:'汇总分歧与建议', confirmation:'确认方案',
+  'peer-2':'共研 Agent B', 'peer-3':'共研 Agent C', synthesis:'汇总分歧与建议', confirmation:'确认方案',
   engineer:'工程 Agent', review:'独立审核 Agent', acceptance:'验收 Agent',
 }
 const stageActivity:Record<string,string> = {
   lead:'理解委托，确定目标与范围', evidence:'取证并分发工具',
-  'peer-1':'独立提出研究方案', 'peer-2':'独立提出研究方案', synthesis:'记录分歧和取舍',
+  'peer-1':'独立提出研究方案', 'peer-2':'独立提出研究方案', 'peer-3':'探索新成分并提出可证伪机制', synthesis:'记录分歧和取舍',
   confirmation:'核对批准范围', engineer:'执行已批准任务', review:'核对证据与工程结果',
   acceptance:'交付主报告',
 }
@@ -625,7 +627,11 @@ function runtimeGraph(reader:Reader,panel:HTMLElement,onError:OnError) {
   create.hidden = workflowLabel.hidden = apply.hidden = true
   const workflowChoice = element('div',undefined,'workflow-choice')
   workflowChoice.append(workflowLabel,apply)
-  controls.append(workflowChoice,create,refresh)
+  const roundPicker = element('select')
+  roundPicker.setAttribute('aria-label','研究轮次')
+  roundPicker.hidden=true
+  roundPicker.onchange=()=>void show(true)
+  controls.append(workflowChoice,create,roundPicker,refresh)
   const status = element('p',undefined,'coverage-note')
   status.setAttribute('role','status')
   status.hidden = true
@@ -670,7 +676,7 @@ function runtimeGraph(reader:Reader,panel:HTMLElement,onError:OnError) {
     let received = false
     let poll = false
     try {
-      const graph = await readRun(child,'agents/graph',{mode:'design'})
+      const graph = await readRun(child,'agents/graph',{mode:'design',...(roundPicker.value ? {round_id:roundPicker.value} : {})})
       active(child.signal)
       received = true
       requireData(Array.isArray(graph.runs) && Array.isArray(graph.nodes) && Array.isArray(graph.edges))
@@ -686,10 +692,16 @@ function runtimeGraph(reader:Reader,panel:HTMLElement,onError:OnError) {
       }
 
       const selected = graph.selected_run_id
+      const ids=graph.round_ids ?? []
+      const prior=roundPicker.value
+      roundPicker.hidden=!ids.length
+      roundPicker.replaceChildren(new Option('最新轮次',''),...ids.map(id=>new Option('第 '+id.slice(6)+' 轮',id)))
+      roundPicker.value=ids.includes(prior)?prior:''
+      if(graph.discussion_info) body.append(element('p',graph.selected_round+' ｜ '+graph.discussion_info,'coverage-note'))
       showWorkflows(selected,manual)
       const choice = graph.runs.find(row=>row.id === selected)
       requireData(selected === null || choice)
-      const key = JSON.stringify([selected,graph.roles,graph.runs,graph.coverage,graph.snapshot,graph.nodes,graph.edges])
+      const key = JSON.stringify([selected,graph.selected_round,graph.discussion_info,graph.roles,graph.runs,graph.coverage,graph.snapshot,graph.nodes,graph.edges])
       if (previous && previous.key === key) {
         notice()
         if (manual) previous.refreshFeed()
@@ -718,7 +730,7 @@ function runtimeGraph(reader:Reader,panel:HTMLElement,onError:OnError) {
       if (chart) body.append(chart.body)
       else body.append(element('p','本次运行暂无可读节点。'))
       discard()
-      const refreshFeed = sharedFeed(reader.withSignal(lifetime.signal),body,choice.id,graph.snapshot,onError,chart?.showEvents)
+      const refreshFeed = sharedFeed(reader.withSignal(lifetime.signal),body,choice.id,graph.snapshot,onError,chart?.showEvents,graph.selected_round)
       const feedDetails = body.querySelector<HTMLDetailsElement>('.run-feed-disclosure')
       if (feedDetails) feedDetails.open = !!feedOpen
       roleDirectory(body,graph.roles)

@@ -26,7 +26,7 @@ from llm_materials.workflow.service import WorkflowService
 from .adapter import MatGenAdapter
 from .lineage import resolve_workspace_ref
 from .models import GeneratorKind, StructureArtifact
-from .operation_models import StructureOperationRequest, StructureOperationResult, StructureStepKind
+from .operation_models import validate_generation_parameters, StructureOperationRequest, StructureOperationResult, StructureStepKind
 from .surface_gate import SurfaceAdsorptionGate, SurfaceCandidate
 
 _SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
@@ -53,8 +53,12 @@ class StructureOperationService:
         self.mp_api_key = mp_api_key
         self.ledger = ActionLedger(layout)
 
-    def prepare(self, project_id: str, raw_request: dict[str, Any]) -> dict[str, Any]:
+    def prepare(self, project_id: str, raw_request: dict[str, Any], *, correction=None) -> dict[str, Any]:
+        from llm_materials.workflow.rolling_trial import guard_local
+
+        guard_local(self.workflow, project_id)
         request = StructureOperationRequest.model_validate(raw_request)
+        validate_generation_parameters(request)
         if not _SAFE_ID.fullmatch(request.operation_id):
             raise ValueError("operation_id must be a safe short identifier")
         if any(not _SAFE_ID.fullmatch(step.step_id) for step in request.steps):
@@ -82,6 +86,15 @@ class StructureOperationService:
             "component_identity": self.component_identity,
             "expected_revision": self.workflow.status(project_id).revision,
         }
+        if correction is not None or request.operation_id.endswith("-bfix"):
+            from llm_materials.workflow.prepared_package import correction_set
+            revisions = correction_set(self, project_id, correction)
+            if request.operation_id not in revisions:
+                raise ValueError("unknown correction")
+            op, proof = revisions[request.operation_id]
+            if (op != content["request"] or content["expected_revision"] != proof["review"]["expected_revision"]):
+                raise ValueError("correction request or project revision changed")
+            content["modeling_correction"] = proof
         existing = self._find_operation(project_id, request.operation_id)
         if existing is not None:
             comparable = dict(existing.content)
@@ -103,6 +116,7 @@ class StructureOperationService:
             "manifest_hash": artifact.content_hash,
             "state": "prepared" if authorized else "needs_action_approval",
             "authorized_by_existing_plan": authorized,
+            **({"modeling_correction": content["modeling_correction"]} if correction else {}),
             "next_actions": [
                 "execute_structures using the frozen manifest version and hash"
                 if authorized
@@ -111,6 +125,9 @@ class StructureOperationService:
         }
 
     def execute(self, project_id: str, version: int, digest: str) -> dict[str, Any]:
+        from llm_materials.workflow.rolling_trial import guard_local
+
+        guard_local(self.workflow, project_id)
         artifact = self.artifacts.read(
             project_id, ResearchArtifactType.STRUCTURE_OPERATION, version
         )
@@ -139,6 +156,11 @@ class StructureOperationService:
                     errors=["previous execution started but has no verifiable complete result"],
                     next_actions=["inspect existing artifacts before deciding on a new attempt"],
                 ).model_dump(mode="json")
+            validate_generation_parameters(request)
+            if operation_id.endswith("-bfix"):
+                from llm_materials.workflow.prepared_package import verify_correction, _approved_supplement
+                verify_correction(self, project_id, artifact)
+                _approved_supplement(self, project_id, artifact)
             self._verify_frozen_sources(project_id, artifact)
             intent = self.ledger.begin(
                 project_id,
@@ -191,6 +213,7 @@ class StructureOperationService:
                 continue
             request = StructureOperationRequest.model_validate(manifest.content["request"])
             if self._is_authorized(project_id, request, manifest):
+                validate_generation_parameters(request)
                 return manifest
         return None
 
@@ -220,6 +243,9 @@ class StructureOperationService:
         if artifact is None or artifact.content_hash != digest:
             raise ValueError("structure action contract version/hash mismatch")
         self._verify_approval_identity(project_id, artifact)
+        if artifact.content["operation_id"].endswith("-bfix"):
+            from llm_materials.workflow.prepared_package import verify_correction
+            verify_correction(self, project_id, artifact)
         existing = self._find_action_approval(project_id, digest)
         if existing is None:
             approval_record = ApprovalService().approve_action(

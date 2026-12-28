@@ -15,7 +15,7 @@ interface Overview {
 interface Entry {memory_id: string; title: string | null; memory_status: Zone}
 interface Detail extends Entry {snippet?: string; sources: {location: string; source_sha256: string}[]}
 interface Hit {
-  memory_id: string; source_project_id: string; locations: string[]
+  branch_label?: string; memory_id: string; source_project_id: string; locations: string[]
   detail: {status: 'ok' | 'unavailable'; title?: string | null; snippet?: string | null}
 }
 interface Recall {status: 'ok'|'partial'|'no_match'|'unavailable'; hits: Hit[]}
@@ -94,7 +94,7 @@ function searchForm(reader: Reader, parent: HTMLElement, onError: OnError, sourc
         const label = typeof project === 'object' ? project.name ?? hit.source_project_id : hit.source_project_id
         const li = element('li')
         const detail = element('details')
-        detail.append(element('summary', hit.detail.title || hit.memory_id), element('small', '来源项目 · ' + label))
+        detail.append(element('summary', hit.detail.title || hit.memory_id), element('small', '来源项目 · ' + label + (hit.branch_label ? ' · ' + hit.branch_label : '')))
         if (hit.detail.snippet) detail.append(element('p', hit.detail.snippet))
         if (hit.detail.status !== 'ok') detail.append(element('p', '详情暂时无法读取。'))
         for (const location of hit.locations) {
@@ -130,10 +130,12 @@ interface Target {kind: 'document' | 'registered_pdf' | 'artifact'; id: string; 
 interface Ref {source_id: string; version: string; sha256: string; locator: string; source_project?: string; source_title?: string}
 interface CatalogEntry {
   id: string; category: EntryCategory; title: string; version: string; topic_id: string | null
-  subdir: string | null; doi: string | null; pdf_targets: Target[]; sources: Ref[]; metadata_conflict?: boolean
+  topic_label?: string | null; subdir: string | null; doi: string | null; pdf_targets: Target[]; sources: Ref[]; metadata_conflict?: boolean
 }
 interface EntriesPage {
-  items: CatalogEntry[]; next_cursor: string | null; snapshot: string | null; coverage: Cover
+  library_topics?: {id:string; label:string; count:number}[]
+  source_issues?: {project_id:string; reason:'unreadable'|'source_changed'}[]
+  items: CatalogEntry[]; next_cursor: string | null; snapshot: string | null; coverage: Cover; total_count?: number
 }
 interface CatalogDetail {item: CatalogEntry; excerpt: string | null; refs: Ref[]; links: Target[]; coverage: Cover}
 
@@ -181,7 +183,12 @@ function coverageText(cover: Cover) {
 }
 
 function entryBrowser(reader: Reader, panel: HTMLElement, onError: OnError, category: EntryCategory,
-    follow: (target: LinkAction) => void, scope: CatalogScope, count?: number) {
+    follow: (target: LinkAction) => void, scope: CatalogScope, count?: number, sourceLabel?: HTMLElement) {
+  const picker = element('div', undefined, 'library-topics')
+  picker.setAttribute('role','group')
+  picker.setAttribute('aria-label','研究课题')
+  let activeTopic = ''
+  if (category === 'library') panel.append(picker)
   const project = element('div')
   if (category === 'library' || category === 'wiki') {
     if (scope.legacy || scope.local || scope.project) project.append(element('h3', (scope.legacy ? '当前读取项目 · ' : '来源范围 · ') + projectName(reader, scope.project ?? reader.binding.project_id)))
@@ -342,6 +349,7 @@ function entryBrowser(reader: Reader, panel: HTMLElement, onError: OnError, cate
       const api: CatalogReads = child
       const params: Record<string,string> = {category, ...catalogScope(scope)}
       if (cursor) params.cursor = cursor
+      if (activeTopic) params.topic_id = activeTopic
       let page: EntriesPage
       try {
         page = await api.catalog<EntriesPage>('knowledge/entries', params)
@@ -357,11 +365,34 @@ function entryBrowser(reader: Reader, panel: HTMLElement, onError: OnError, cate
         }
       }
       active(child.signal)
+      if (category === 'library' && !cursor && page.library_topics?.length) {
+        if (sourceLabel && !scope.project) sourceLabel.hidden = true
+        picker.replaceChildren()
+        const option = (id: string, label: string) => {
+          const tab = button(label, () => {
+            if (activeTopic === id) return
+            activeTopic = id
+            clearEntries()
+            cursors.clear()
+            partial = complete = false
+            load()
+          })
+          if (activeTopic === id) tab.setAttribute('aria-current','true')
+          picker.append(tab)
+        }
+        option('', '全部课题')
+        for (const topic of page.library_topics) option(topic.id, topic.label + ' · ' + topic.count)
+      }
+      const total = page.total_count
+      if (!cursor && !scope.project && count === undefined && typeof total === 'number' && Number.isSafeInteger(total) && total >= 0) {
+        project.querySelector('small')?.remove()
+        project.append(element('small', (page.source_issues?.length ? '已读到 ' : '共 ') + total + (category === 'library' ? ' 条题录' : ' 篇笔记')))
+      }
       const note = coverageText(page.coverage)
       if (['denied','no_source'].includes(page.coverage.status) || (cursor && page.snapshot !== snapshot)) {
         clearEntries()
         if (page.coverage.status === 'no_source' && (!cursor || page.snapshot === snapshot))
-          return document.createTextNode('')
+          return element('p', category === 'library' ? '所选范围尚未绑定文献索引。' : note)
         return element('p', cursor && page.snapshot !== snapshot ? '数据版本已变化，请重新打开分类。' : note)
       }
       requireData(Array.isArray(page.items) && (page.next_cursor === null ||
@@ -376,19 +407,35 @@ function entryBrowser(reader: Reader, panel: HTMLElement, onError: OnError, cate
       partial ||= page.coverage.status === 'partial'
       for (const item of page.items) {
         let list = flat
-        if (category === 'wiki') list = topicList(item.topic_id!, item.subdir!)
-        if (category === 'library') list = topicList(item.topic_id || null)
+        if (category === 'wiki') list = topicList(item.topic_label || item.topic_id!, item.subdir!)
+        if (category === 'library' && !activeTopic)
+          list = topicList(item.topic_label || item.topic_id || null)
         if (list === flat && !flat.parentNode) listing.append(flat)
         known.set(item.id, item)
         const row = element('li')
         row.append(button(item.title, () => openEntry(item.id, item.version)))
         if (item.doi) row.append(element('small', 'DOI ' + item.doi))
         const projects = [...new Set(item.sources.map(ref => ref.source_project).filter((id): id is string => Boolean(id)))]
-        if (projects.length) row.append(element('small', '来源项目 · ' + projects.map(id => projectName(reader,id)).join('、')))
+        if (projects.length && category !== 'wiki' && !item.topic_label) row.append(element('small', '来源项目 · ' + projects.map(id => projectName(reader,id)).join('、')))
         list.append(row)
       }
       const result = document.createDocumentFragment()
-      if (note && page.coverage.reason !== 'holdings_unbound' &&
+      if (page.source_issues?.length) {
+        if (!cursor) {
+          const warning = element('div', undefined, 'source-warning')
+          if (page.items.length) warning.append(element('p', '仅显示可读取来源的结果。'))
+          for (const issue of page.source_issues) {
+            const reason = issue.reason === 'source_changed'
+              ? '文献索引已更新，请让工作台维护者核对并更新索引登记。'
+              : '来源暂时无法读取，请重试。若仍失败，请检查来源目录和读取权限。'
+            warning.append(element('p', projectName(reader, issue.project_id) + ' · ' + reason))
+          }
+          warning.append(button('重新读取', () => { clearEntries(); cursors.clear(); partial = false; load() }))
+          listing.prepend(warning)
+        }
+      } else if (category === 'library' && !cursor && !page.items.length && page.coverage.reason === 'holdings_unbound') {
+        listing.append(element('p', '所选文献索引暂无题录。'))
+      } else if (note && page.coverage.reason !== 'holdings_unbound' &&
           !Array.from(listing.children).some(node => node.tagName === 'P' && node.textContent === note)) {
         listing.append(element('p', note))
       }
@@ -427,6 +474,7 @@ export function knowledge(reader: Reader, panel: HTMLElement, onError: OnError,
   reader.signal.addEventListener('abort', () => current?.abort(), {once:true})
   function select(id: ReadableCategory) {
     if (reader.signal.aborted) return
+    if (id === 'library' && selected !== id) filter.value = ''
     current?.abort()
     current = new AbortController()
     const child = reader.withSignal(current.signal)
@@ -435,14 +483,14 @@ export function knowledge(reader: Reader, panel: HTMLElement, onError: OnError,
       else btn.removeAttribute('aria-current')
     }
     selected = id
-    filterLabel.hidden = legacy || local || id === 'published'
+    filterLabel.hidden = legacy || local || id === 'published' || id === 'wiki'
     content.replaceChildren()
     const region = section(content, categoryLabels[id])
     if (id === 'memory') {
       memoryPanel(child, region, onError, !legacy, filter.value || undefined)
       return
     }
-    entryBrowser(child, region, onError, id, follow, {project:id === 'published' ? undefined : filter.value || undefined, legacy, local:local || !legacy && id === 'published'}, counts.get(id))
+    entryBrowser(child, region, onError, id, follow, {project:id === 'published' || id === 'wiki' ? undefined : filter.value || undefined, legacy, local:local || !legacy && id === 'published'}, counts.get(id), filterLabel)
   }
   filter.onchange = () => { if (selected) select(selected) }
 
@@ -452,11 +500,14 @@ export function knowledge(reader: Reader, panel: HTMLElement, onError: OnError,
     try {
       let data: {categories:Category[]; source_projects?:string[]}
       try {
-        data = await api.catalog('knowledge/categories')
+        data = await api.catalog('knowledge/categories', {summary:'registration'})
       } catch (err) {
-        if (!(err instanceof ReadError) || ![503,504].includes(err.status)) throw err
-        data = await api.catalog('knowledge/categories', {scope:'project'})
-        local = true
+        if (!(err instanceof ReadError)) throw err
+        if (err.status === 400) data = await api.catalog('knowledge/categories')
+        else if ([503,504].includes(err.status)) {
+          data = await api.catalog('knowledge/categories', {scope:'project', summary:'registration'})
+          local = true
+        } else throw err
       }
       rows = data.categories
       legacy = !Array.isArray(data.source_projects)

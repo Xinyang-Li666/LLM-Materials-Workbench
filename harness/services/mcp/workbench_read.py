@@ -127,9 +127,10 @@ def _file_identity(info: os.stat_result) -> tuple:
 
 
 class WorkbenchArtifacts:
-    def __init__(self, root: Path, entries: dict):
+    def __init__(self, root: Path, entries: dict, *, results_reader=None):
         self.root = root
         self.entries = entries
+        self.results_reader = results_reader
 
     def _read(self, kind: str, requested_version: int | None):
         entry = self.entries.get(kind)
@@ -138,6 +139,9 @@ class WorkbenchArtifacts:
         version = require_version(entry["version"], "artifact:version")
         if requested_version is not None and requested_version != version:
             return None
+        if kind == "results" and self.results_reader is not None:
+            self.results_reader()
+            return version, SOURCES[kind][0] + ":1"
         path = scoped_path(self.root / entry["path"], self.root)
         if not path.is_file():
             return None
@@ -159,6 +163,8 @@ class WorkbenchArtifacts:
         version = require_version(entry.get("version"), "artifact:version")
         if require_version(requested_version, "artifact:version") != version:
             raise Rejection("CONTENT_CHANGED", "artifact:version")
+        if kind == "results" and self.results_reader is not None:
+            return self._snapshot(kind, version, self.results_reader(), protected_literals)
         path = scoped_path(self.root / source, self.root)
         try:
             expected = path.stat()
@@ -183,6 +189,12 @@ class WorkbenchArtifacts:
                     raise Rejection("CONTENT_CHANGED", "artifact:file")
         except OSError:
             raise Rejection("RESOURCE_NOT_FOUND", "artifact:file", status="unavailable") from None
+        return self._snapshot(kind, version, body, protected_literals)
+
+    @staticmethod
+    def _snapshot(kind, version, body, protected_literals):
+        if len(body) > FILE_LIMIT:
+            raise Rejection("CONTENT_TOO_LARGE", "artifact:size")
         if any(value and value in body for value in protected_literals):
             raise Rejection("CONTENT_RESTRICTED", "artifact:content")
         try:

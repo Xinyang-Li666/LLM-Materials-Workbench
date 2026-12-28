@@ -1,0 +1,14 @@
+{
+  "phases": 3,
+  "solid_a": "α (A-rich)",
+  "solid_b": "β (B-rich)",
+  "liquid": "L (A-B)",
+  "overall_composition": "A0.6B0.4",
+  "temperatures_K": [
+    900,
+    950,
+    1000
+  ],
+  "pressure_bar": 0,
+  "phase_criterion": "分别跟踪两种固相与液相的相组成和界面位移，核查稳态及独立重复。"
+}

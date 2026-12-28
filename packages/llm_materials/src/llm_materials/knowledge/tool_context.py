@@ -101,6 +101,9 @@ def _evidence_cards(project_id: str, capability_snapshot: CapabilitySnapshot) ->
             capability_snapshot.status == "available"
             and capability_snapshot.capabilities.get(action) == "available"
         )
+        if action == "expand" and capability_snapshot.capabilities.get("wiki_window") == "available":
+            inputs = (*inputs, "Wiki 定位用 line + expected_sha256（取候选 fingerprint），不混用记录选择器")
+            when = "按候选定位读原文和条件，来源变化时重新 probe；区分原始证据、作者解释与限制"
         request: dict[str, Any] = {"action": action, "payload": payload}
         if action == "export":
             request["artifact_root"] = "<project-artifacts>"

@@ -574,6 +574,10 @@ def create_app(
                 )
             if kind == "materials":
                 return prepare_material(session, pid)
+            if kind == "documents" and relpath is None and not params:
+                return queries.prepare_project_file(
+                    session, pid, kind, None, getattr(workflow_chat, "document_branch", None)
+                )
             return queries.prepare(
                 session, pid, kind, aid, params, request.headers, relpath=relpath
             )
@@ -721,8 +725,8 @@ def create_app(
                                                       if row.get("task_ref") else
                                                       "请先建立或定位本对话的可写委托，列出可用模型。历史运行仅供参考。"))
 
-                        from harness.services.lead.workflow_control import project_model_preferences
-                        prefs = project_model_preferences(state.pin)
+                        from harness.services.lead.workflow_control import assignment_model_preferences
+                        prefs = assignment_model_preferences(state.pin, row["id"])
                         if prefs:
                             draft["project_model_preferences"] = prefs
                         workflow_chat.queue(dict(draft, request_id=request_id))

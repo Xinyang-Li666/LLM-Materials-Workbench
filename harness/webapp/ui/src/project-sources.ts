@@ -152,6 +152,7 @@ function skillId(record: Skill) {
   return /^skills\/([^/]+)\/SKILL\.md$/.exec(record?.source ?? '')?.[1] ?? ''
 }
 const skillPurposes = new Map([
+  ['dft-structure-viewer', '本地增强 · 查看 VASP、CP2K、LAMMPS、CIF 和 DeePMD 结构，支持双帧对照与局部测距'],
   ['文献提取', '从文献提取结构观测'],
   ['brainstorming', '梳理需求并讨论设计方案'],
   ['defuddle', '提取网页的正文内容'],
@@ -215,7 +216,7 @@ function toolCard(name: string, description?: string, status?: string) {
   const card = element('article', undefined, 'tool-card')
   const head = element('div', undefined, 'card-head')
   head.append(element('h3', name))
-  if (description) head.append(element('span', description))
+  if (description) head.append(element('span', description, 'tool-purpose'))
   if (status) head.append(element('span', status, 'badge'))
   card.append(head)
   return card
@@ -275,8 +276,13 @@ export function tools(reader: Reader, panel: HTMLElement, onError: OnError) {
       if (data.local_tools !== undefined || covers?.local_tools) {
         toolSection(localTools, '本机工具', data.local_tools, covers?.local_tools, row => {
           if (!toolText(row?.name) || !toolText(row.description)) return null
-          const card = toolCard(row.name, row.description, row.status)
-          card.append(toolDetails('调用说明', '通过科研对话调用', '本机入口：' + display(row.entry), display(row.scope)))
+          const tem = row.id === 'measure-tem'
+          const summary = tem ? '测量 TEM 板条投影的长度、表观宽度和近邻距离，生成轮廓复核图。'
+            : row.description.split(/(?<=。)/u)[0]
+          const status = tem && row.status?.includes('开发候选') ? '仅供开发候选 · 不用于定相或反演厚度' : row.status
+          const card = toolCard(row.name, summary, status)
+          card.append(toolDetails('调用说明', '通过科研对话调用', row.description,
+            ...(status !== row.status ? [row.status] : []), '本机入口：' + display(row.entry), display(row.scope)))
           return card
         }, refresh)
       }
@@ -388,11 +394,42 @@ export function tools(reader: Reader, panel: HTMLElement, onError: OnError) {
 
 const counts = {total:'总数', scheduler_success:'调度成功', scientifically_accepted:'科学验收', active:'进行中', needs_attention:'需关注'}
 interface Jobs {
-  snapshot: {checked_at?: string}
+  branches?: Record<string, string>
+  snapshot: {checked_at?: string; observed_at?: string; slot_summary?: string}
   counts: Record<keyof typeof counts, number | null>
-  tasks: {logical_task_id: string; phase?: string; site?: string; job_id?: Field; state?: string; submitted_at?: Field; updated_at?: Field}[]
+  tasks: {
+    branch_id?: string; logical_task_id: string; simulation_content?: string | null; site?: string
+    job_id?: Field; state?: string | null; updated_at?: string | null
+    stage_status?: string; slot_wait?: string; submission_block?: string; block_observed_at?: string
+  }[]
 }
+const blockLabels = new Map([
+  ['batch_window','批次窗口已满'], ['project_slots','项目并发已满'], ['trial_slots','授权并发已满'],
+  ['clock_unavailable', '服务器时钟不可用'], ['approval_rejected', '审批核验未通过'],
+  ['trial_inactive', '授权未生效或已到期'], ['task_limit', '累计任务数已达上限'],
+  ['validation_unavailable', '授权核验不可用']
+])
+const stageLabels: Record<string,string> = {
+  passed:'已验收', unmapped:'阶段已验收，逐项待核', not_listed:'未列入合格结果', conflict:'验收证据待核'
+}
+const jobStates: Record<string, [number, string]> = {
+  FAILED:[0,'失败'], TERMINATED:[1,'已终止'], NEEDS_ATTENTION:[2,'需关注'],
+  SUBMISSION_UNCERTAIN:[3,'待对账'], RUNNING:[4,'运行中'], COMPLETING:[5,'收尾中'],
+  WAITING:[6,'排队中'], UNSUBMITTED:[7,'待提交'], SUBMITTED:[8,'已提交 · 终态待核对'],
+  FINISHED:[9,'计算完成'], PARENT_ACCEPTED:[10,'已验收'],
+  PARENT_UNACCEPTED:[9,'父态未验收'], PARENT_EVIDENCE_INCOMPLETE:[8,'父态证据不完整']
+}
+const beijingTime = new Intl.DateTimeFormat('sv-SE', {
+  timeZone:'Asia/Shanghai', year:'numeric', month:'2-digit', day:'2-digit',
+  hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+})
+const jobTime = (value?: string | null) =>
+  value && /(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? Date.parse(value) || 0 : 0
+const jobState = (state?: string | null): [number, string] => jobStates[(state ?? '').toUpperCase()] ?? [8,'状态未核实']
+const displayJobTime = (value?: string | null) => jobTime(value) ? beijingTime.format(jobTime(value)) : null
+
 export function jobs(reader: Reader, panel: HTMLElement, onError: OnError) {
+  let branch = ''
   const body = element('div')
   const area = readArea(reader, body, onError)
   function refresh() {
@@ -400,17 +437,58 @@ export function jobs(reader: Reader, panel: HTMLElement, onError: OnError) {
       const data = await child.catalog<Jobs>('jobs')
       requireData(data.counts && Array.isArray(data.tasks))
       const content = document.createDocumentFragment()
-      const metrics = element('dl', undefined, 'metrics')
-      for (const key of Object.keys(counts) as (keyof typeof counts)[]) {
-        const card = element('div', undefined, 'number-block')
-        card.append(element('dt', counts[key]), element('dd', display(data.counts[key])))
-        metrics.append(card)
+      const branches = Object.entries(data.branches ?? {})
+      const target = element('div')
+      function render() {
+        const visible = data.tasks.filter(t => !branch || (t.branch_id ?? '*') === branch)
+        const states = visible.map(t => t.state?.toUpperCase())
+        const totals = branch ? {
+          total: visible.length,
+          scheduler_success: states.some(s => s?.startsWith('PARENT_')) ? null : states.filter(s=>s==='FINISHED').length,
+          scientifically_accepted: visible.some(t => t.stage_status || t.state?.toUpperCase().startsWith('PARENT_'))
+            ? visible.filter(t => t.stage_status ? t.stage_status === 'passed' : t.state?.toUpperCase() === 'PARENT_ACCEPTED').length : null,
+          active: states.filter(s => ['WAITING','RUNNING','COMPLETING','SUBMISSION_UNCERTAIN','NEEDS_ATTENTION'].includes(s ?? '')).length,
+          needs_attention: states.filter(s => s==='SUBMISSION_UNCERTAIN'||s==='NEEDS_ATTENTION').length
+        } : data.counts
+        target.replaceChildren()
+        if (branches.length) target.append(element('small', '当前可见 ' + visible.length + ' / 项目总数 ' + data.tasks.length))
+        const metrics = element('dl', undefined, 'metrics')
+        for (const key of Object.keys(counts) as (keyof typeof counts)[]) {
+          const card = element('div', undefined, 'number-block')
+          card.append(element('dt', counts[key]), element('dd', display(totals[key])))
+          metrics.append(card)
+        }
+        if (data.snapshot?.slot_summary) target.append(element("small", data.snapshot.slot_summary))
+        const observed = displayJobTime(data.snapshot?.observed_at)
+        const checked = displayJobTime(data.snapshot?.checked_at)
+        if (observed) target.append(element('small', '台账观测：' + observed + '（北京时间）'))
+        if (checked) target.append(element('small', '页面读取：' + checked + '（北京时间）'))
+        target.append(metrics)
+        const rank = (t: typeof visible[number]) => t.submission_block ? 2 : jobState(t.state)[0]
+        const tasks = [...visible].sort((a,b) => rank(a) - rank(b) ||
+          jobTime(b.updated_at) - jobTime(a.updated_at) || a.logical_task_id.localeCompare(b.logical_task_id))
+        if (tasks.length) target.append(dataTable('计算任务', ['模拟内容','状态','任务 ID','站点','作业号','更新时间'],
+          tasks.map(t => [t.simulation_content,
+            t.submission_block ? '提交被阻止 · ' + (blockLabels.get(t.submission_block) ?? '待核对') : t.slot_wait ? '待提交 · ' + blockLabels.get(t.slot_wait) :
+              t.stage_status && t.state?.toUpperCase() === 'FINISHED' ? stageLabels[t.stage_status] :
+              jobState(t.state)[1] + (t.stage_status && t.stage_status !== 'passed' ? ' · ' + stageLabels[t.stage_status] : ''),
+            t.logical_task_id, t.site, t.job_id, displayJobTime(t.block_observed_at ?? t.updated_at)])))
+        else target.append(element('p', '暂无计算任务。'))
       }
-      if (data.snapshot?.checked_at) content.append(element('small', '快照时间：' + data.snapshot.checked_at))
-      content.append(metrics)
-      if (data.tasks.length) content.append(dataTable('计算任务', ['任务 ID','阶段','站点','作业号','状态','提交时间','更新时间'],
-        data.tasks.map(t => [t.logical_task_id, t.phase, t.site, t.job_id, t.state, t.submitted_at, t.updated_at])))
-      else content.append(element('p', '暂无计算任务。'))
+      if (branches.length) {
+        const label = element('label', '研究分支 ')
+        const select = element('select')
+        select.add(new Option('全部任务', ''))
+        for (const [id,name] of branches) select.add(new Option(name, id))
+        select.add(new Option('未归属','*'))
+        if (branch !== '*' && !branches.some(([id]) => id === branch)) branch = ''
+        select.value = branch
+        select.onchange = () => { branch = select.value; render() }
+        label.append(select)
+        content.append(label)
+      } else branch = ''
+      content.append(target)
+      render()
       return content
     })
   }
