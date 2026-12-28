@@ -1,46 +1,72 @@
-# LLM-Materials-Workbench
+# LLM-Materials Workbench · 材料科研工作台
 
-本测试版不含个人数据库、私有加速部署和凭证。个人 Gemini 中继已停用。可选数据接入见 [本地数据说明](docs/operations/private-release.md)。本轮只做离线检查，未联验真实集群和付费模型。
+**用对话安排研究，在本机浏览器里看数据、追踪计算、核对结论。** 工作台把一项研究的主报告、材料数据、知识来源和 Agent 协作记录放在一起。接手旧课题时，可以从报告里的结论往回查，找到支撑它的数据和原始出处。
 
-## 科研计算 Agent · 计算方法和模型选择
+[下载 Windows 测试版](https://github.com/Xinyang-Li666/LLM-Materials-Workbench/releases/tag/v0.2.0-beta.1) · [计算方法目录](docs/operations/computation-methods.md) · [文献接入](docs/scicrucible.md) · [反馈问题](https://github.com/Xinyang-Li666/LLM-Materials-Workbench/issues)
 
-方法目录收录 14 项，含 4 项计算配方、1 项分析入口、3 项离线处理和 6 项指导。新增热膨胀、DeepMD 训练与两相、三相共存的准备示例。准备输入不会提交远端作业。
+> **第一次用，下载工作台就够了。** 它已包含计算编排程序和 LLM-MatGen。内置合成演示无需真实论文、计算服务器或付费模型。只想在脚本或终端里做计算，可以直接使用 [LLM-Materials Computation](https://github.com/Xinyang-Li666/LLM-Materials-Computation)。
 
-先用 `llm-materials methods --query MSD` 检索，再用 `llm-materials methods --show 方法ID` 核对输入、单位和适用条件。方法参考 docs/operations/computation-methods.md。
-新委托或明确要求换模型时，先刷新当前宿主可选模型和推理强度，用 `llm-materials recommend-models --catalog models.json` 生成建议，见 docs/operations/model-recommendations.md。确认后再通过原绑定流程登记。不得静默替换在途模型，不把建议当成真实派发回执。
+## 它能帮你做什么
 
-
-材料科研工作台的 Windows 公开测试版。工作台提供本地报告、材料数据、工具目录和科研协作轨迹，随包安装材料计算编排与 LLM-MatGen。
-
-## 快速试用
-
-1. 到 [Releases](https://github.com/Xinyang-Li666/LLM-Materials-Workbench/releases) 下载 Windows x64 ZIP 与 SHA-256 文件。
-2. 使用 Windows x64 和 Python 3.11 x64。安装时需要访问获准的 Python 软件源。
-3. 解压到普通用户的新目录，在 PowerShell 运行：
-
-   ~~~powershell
-   powershell -NoProfile -File .\Deploy.ps1
-   ~~~
-
-4. 在浏览器打开终端显示的环回地址，按提示完成首次配对。进入演示项目后打开主报告和数据出处。
-
-可以把 ZIP 和这句话交给能执行本机命令的 Agent。
-
-> 请按包内 AGENTS.md 部署 LLM-Materials-Workbench，用合成演示验收，并回报版本、地址和部署回执。
-
-只验安装时加 `-VerifyOnly`。此模式验收并退出；正常启动会保持工作台运行。停止时在启动终端按 Ctrl+C。无需安装 Node 或单独安装 MatGen。
-
-## 交给 Agent 安装和接入
-
-可以把下面的完整提示词交给能读取文件、执行本机命令并访问下载页的 Agent。部署验收仅使用合成资料，不需要提供私人文献或真实科研数据。
-
-| 部分 | 接收方需要准备什么 | 当前范围 |
+| 研究中遇到的问题 | 在工作台里看什么 | 可以怎样让 Agent 帮忙 |
 | --- | --- | --- |
-| 工作台安装 | [v0.2.0-beta.1 Windows x64 ZIP 和配套 .sha256](https://github.com/Xinyang-Li666/LLM-Materials-Workbench/releases/tag/v0.2.0-beta.1)、Windows x64、Python 3.11 x64、可访问的依赖源 | 按包内 AGENTS.md 运行 Deploy.ps1；MatGen 已随包提供 |
-| SciCrucible 文献建库 | 单独下载 [SciCrucible v2.1.0](https://github.com/Xinyang-Li666/SciCrucible/releases/tag/v2.1.0)，阅读其 Agent 指南和工作台 [docs/scicrucible.md](docs/scicrucible.md) | 合成建库、导入和出处回查已联验；实时文献证据查询需单独验收；共享知识库和三个材料数据库是独立资料包 |
-| 跨项目长期记忆 | 按实际接口准备 TiMem 相关组件、PostgreSQL、Qdrant 服务、本地 BGE-M3 模型及运行依赖，并初始化存储、索引和项目绑定 | 已包含记忆召回和详情接口；v0.2.0-beta.1 尚未在空白 Windows 环境完成记忆后端部署联验，客户端依赖不等于已部署服务 |
+| 上一次研究做到哪了？ | **项目与主报告**，查看研究目标、主要结果、证据和待解决问题 | 归纳已确认的结论，指出还缺什么证据 |
+| 不同论文的数据能直接比较吗？ | **材料库**，选择数据集，查看成分、条件、物性表和已生成的图 | 按温度、单位、实验或模拟来源分组，再画趋势图 |
+| 这个数值出自哪一页？ | **知识库与来源详情**，查文献、Wiki 和已接入的记忆 | 回查原始引文。绑定原件与证据清单后可定位 PDF 原页 |
+| 没写过计算脚本，怎么开始？ | **工具库与计算方法**，查看工具用途、输入要求和可复用示例 | 从现有方法中选择，列出需要补充的输入，先生成准备方案 |
+| 哪些任务还没结束？ | **计算任务**，查看模拟内容、状态、作业号和最近更新时间 | 根据台账和调度回执核对进度，区分计算完成与结果验收 |
+| 谁在做什么，结论怎么来的？ | **协作轨迹**，查看已登记的角色、轮次、提案和交接结果 | 对照独立方案，说明分歧与选择依据 |
+| 这次的经验下次还能用吗？ | **RSI 复盘**，整理可复用的经验、脚本和计算实例候选 | 按需发起复盘，人工审核后再纳入共享内容 |
 
-复制以下整段给 Agent：
+工作台负责展示和追溯。新增数据、制定方案、修改报告和安排计算主要通过对话完成。只有接入相应的数据源、模型或执行环境后，页面才会显示自己的研究记录。
+
+## 先看一次演示
+
+准备 Windows x64、Python 3.11 x64 和可访问的 Python 依赖源。使用发布包无需 Node.js。
+
+**让本机 Agent 安装**　复制下面这段即可。
+
+> 请从 https://github.com/Xinyang-Li666/LLM-Materials-Workbench/releases/tag/v0.2.0-beta.1 下载 Windows x64 ZIP 和同名 .sha256，核对摘要后解压到新目录。先读包内 AGENTS.md，按说明运行 Deploy.ps1。只使用合成项目，打开主报告并追溯一条数据来源。告诉我访问地址、配对步骤和部署回执位置。不要接入私人数据或提交计算。
+
+**自己安装**　从发布页下载 `LLM-Materials-Workbench-v0.2.0-beta.1-windows-x64.zip` 和同名 `.zip.sha256`，不要选 GitHub 自动生成的 Source code。在下载目录打开 PowerShell，确保目标目录尚不存在。
+
+~~~powershell
+$zip = 'LLM-Materials-Workbench-v0.2.0-beta.1-windows-x64.zip'
+$expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
+if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'SHA-256 mismatch' }
+if (Test-Path .\MaterialsDemo) { throw 'Choose a new directory' }
+Expand-Archive -LiteralPath $zip -DestinationPath .\MaterialsDemo
+Set-Location .\MaterialsDemo
+powershell -NoProfile -File .\Deploy.ps1
+~~~
+
+打开终端显示的本机地址，按提示配对。先读演示项目的主报告，再打开一条记录查看来源，最后核对 `deploy-receipt.json`。只检查安装可使用 `-VerifyOnly`，正常运行时保留终端，按 Ctrl+C 停止。
+
+## 从演示走到自己的课题
+
+例如，你想知道陶瓷热导率与热膨胀系数能否兼顾。接入自己的数据后，可以先这样提问。
+
+> 请查找有热导率和热膨胀系数的配方。先说明哪些样品的温度、测试条件可比，再把实验和模拟分开绘图。挑出值得复核的配方，附原始出处。缺失值留空，本轮不提交计算。
+
+如果证据不足，再让 Agent 准备计算方案。一次人机共研通常按下面的顺序推进。
+
+**明确问题 → 查找证据 → 研究者独立提案 → 负责人综合 → 确认方案 → 工程执行与回收 → 验收并更新主报告**
+
+后续轮次可以引用已验收结果。限时自动研究仍受已批准的范围、预算、并发和截止时间约束。RSI 可按需发起，适合把多轮研究中验证过的做法整理给其他课题复用。
+
+## 哪些组件需要另配
+
+| 目标 | 需要准备 |
+| --- | --- |
+| 查看演示、浏览计算方法 | Windows 发布包和 Python 环境。14 项方法中，部分提供可运行的离线步骤，部分提供配方或指导 |
+| 用自己的知识库与材料库 | 由数据所有者提供独立资料包，按[本地接入指南](docs/operations/private-release.md)绑定。公开包不含课题组私有数据 |
+| 从 PDF 提取材料数据 | 单独安装 [SciCrucible v2.1.0](https://github.com/Xinyang-Li666/SciCrucible/releases/tag/v2.1.0)，按[导入与回查指南](docs/scicrucible.md)操作。实时查询另需验证 |
+| 跨项目检索长期记忆 | 按环境配置 TiMem、PostgreSQL、Qdrant 和本地 BGE-M3，初始化索引并绑定项目。空白 Windows 环境的完整部署仍待联验 |
+| 使用多个研究 Agent | 按[角色推荐指南](docs/operations/model-recommendations.md)读取宿主模型清单，确认配置后再验证真实调用。公开版已停用个人 Gemini 中继 |
+| 运行真实计算 | 准备获授权的服务器、调度器、计算软件和匹配的模型文件。先核对执行环境和任务范围 |
+
+<details>
+<summary><strong>展开完整安装提示词 · 含 SciCrucible、跨项目记忆与分项验收</strong></summary>
 
 ~~~text
 请协助我安装 LLM-Materials-Workbench，并按实际可用能力接入 SciCrucible 和跨项目长期记忆。先阅读下载包内的指南，复用已有有效环境和配置，不覆盖既有数据。全程仅使用合成资料验收，不启动真实科研计算，不导入私人文献；不要在聊天、日志或回执中输出凭证。
@@ -73,12 +99,12 @@
 每项写清实际版本（含相关组件）、通过/部分通过/未通过/未执行状态、回执或证据路径、剩余步骤。只有实际执行成功的步骤才能标为通过，历史联验不替代本机验收。所有验收仅使用合成资料。
 ~~~
 
-## 接入 SciCrucible
+</details>
 
-[下载 SciCrucible v2.1.0](https://github.com/Xinyang-Li666/SciCrucible/releases/tag/v2.1.0)。它是可选的文献建库工具。经过 SciCrucible 复核和正式导出的记录，可由工作台导入。若同时绑定证据清单与原件目录，记录详情可以打开 PDF 原页。详见 [接入说明](docs/scicrucible.md)。
+## 版本与反馈
 
-## 试用范围
+v0.2.0-beta.1 为 Windows 公开测试版。本轮检查覆盖离线方法、模型建议和前端构建，未重新联验真实集群或付费模型。MCP HTTP 暂不在试用支持范围。
 
-本版验收以单机演示和合成资料为准。真实模型和计算服务器需要用户自行配置和验收。MCP HTTP 暂未列入首发支持范围。数据包独立交付，公开 ZIP 带合成演示项目。
+欢迎在 [Issues](https://github.com/Xinyang-Li666/LLM-Materials-Workbench/issues) 提供版本、复现步骤、预期结果和脱敏回执。请勿附上密钥、私有模型、原始论文或未公开数据。
 
-请在 [GitHub Issues](https://github.com/Xinyang-Li666/LLM-Materials-Workbench/issues) 反馈版本、出错步骤及脱敏回执。
+[MIT 许可证](LICENSE) · [第三方组件说明](THIRD_PARTY_NOTICES.md)
