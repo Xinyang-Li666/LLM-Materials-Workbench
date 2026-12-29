@@ -1,6 +1,6 @@
 # Third-party notices
 
-LLM-MatGen 0.5.0 is bundled under the MIT license. See `packages/llm_matgen/LICENSE` and its upstream source metadata.
+LLM-MatGen 0.5.0 is bundled under the MIT license. The integration uses wyz-eceshi/LLM-MatGen 0.2.1 (f7c6c371dfcfa4e07c2224d099dea704ed031a67) as its upstream base. See `packages/llm_matgen/LICENSE` and `packages/llm_matgen/UPSTREAM.toml`.
 The bundled 3Dmol.js distribution keeps its BSD-3-Clause and component notices under `packages/llm_matgen/llm_matgen/viewer/assets/3Dmol-LICENSE.txt`.
 SciCrucible is installed separately when needed and retains its own license.
 The prebuilt workbench interface incorporates the following packages.

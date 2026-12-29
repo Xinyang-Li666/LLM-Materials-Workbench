@@ -1,9 +1,14 @@
 [upstream]
-repository = "https://github.com/Xinyang-Li666/LLM-MatGen"
-version = "0.5.0"
+repository = "https://github.com/wyz-eceshi/LLM-MatGen"
+version = "0.2.1"
 commit = "f7c6c371dfcfa4e07c2224d099dea704ed031a67"
 license = "MIT"
+
+[integration]
+package_version = "0.5.0"
+release_wheel_sha256 = "340d5453ead6bcf9e2569fa9e64cf591065d33350152d11a7f11368b0607e562"
+build_record = "llm_matgen/_build_identity.json"
 import_method = "release wheel merged into the workspace package"
-# The manifest hashes the merged workspace snapshot byte for byte.
+# 此清单记录集成快照，不能用作上游原始文件的摘要。
 file_manifest = "UPSTREAM.sha256"
 file_manifest_sha256 = "83d184098160012701e1c90727b53f4307f3bb8a318062d0eadb6ddd455b2d1a"

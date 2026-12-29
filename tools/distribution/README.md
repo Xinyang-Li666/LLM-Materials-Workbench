@@ -22,7 +22,9 @@
 
 ## 结构建模与 LLM-MatGen
 
-工作台调用随包集成的 [LLM-MatGen](https://github.com/Xinyang-Li666/LLM-MatGen) **0.5.0** 生成和转换晶体结构、采样轨迹。通常无需单独安装。具体版本见[集成来源](packages/llm_matgen/UPSTREAM.toml)，后续开发情况见 [LLM-MatGen 项目首页](https://github.com/Xinyang-Li666/LLM-MatGen#后续开发与致谢)。
+工作台调用随包集成的 LLM-MatGen **0.5.0**，通常无需单独安装。上游基础是 [wyz-eceshi/LLM-MatGen 0.2.1](https://github.com/wyz-eceshi/LLM-MatGen/tree/f7c6c371dfcfa4e07c2224d099dea704ed031a67)，工作台还合并了轨迹处理、吸附数据源接入等代码。参阅[集成来源](packages/llm_matgen/UPSTREAM.toml)和[原项目沿革](https://github.com/Xinyang-Li666/LLM-MatGen#后续开发与致谢)。
+
+> 复现 v0.2.0-beta.1 时，请按[发布页来源勘误](https://github.com/Xinyang-Li666/LLM-Materials-Workbench/releases/tag/v0.2.0-beta.1)解读旧包中的来源字段。为保留构建身份，运行时元数据 `_integration_source.json` 仍保留历史值。
 
 ## 先看一次演示
 
